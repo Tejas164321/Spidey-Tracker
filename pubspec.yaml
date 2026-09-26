@@ -1,0 +1,72 @@
+name: spidey_tracker
+description: "Spot Spider-Man fans near you on an interactive map."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ── Map ────────────────────────────────────────────────────
+  mapbox_maps_flutter: ^2.3.0
+
+  # ── Firebase ───────────────────────────────────────────────
+  firebase_core: ^3.3.0
+  firebase_auth: ^5.1.4
+  cloud_firestore: ^5.2.1
+  # firebase_storage removed — using Cloudinary for images
+
+  # ── State Management ───────────────────────────────────────
+  flutter_riverpod: ^2.5.1
+  riverpod_annotation: ^2.3.5
+
+  # ── Location ───────────────────────────────────────────────
+  geolocator: ^12.0.0
+  permission_handler: ^11.3.1
+
+  # ── Image ──────────────────────────────────────────────────
+  image_picker: ^1.1.2
+  cached_network_image: ^3.4.1
+
+  # ── Cloudinary ────────────────────────────────────────────
+  dio: ^5.7.0
+  http_parser: ^4.0.2
+  crypto: ^3.0.5
+
+  # ── Environment ────────────────────────────────────────────
+  flutter_dotenv: ^5.1.0
+
+  # ── UI / Fonts / Animations ────────────────────────────────
+  google_fonts: ^6.2.1
+  flutter_animate: ^4.5.0
+  shimmer: ^3.0.0
+
+  # ── Utilities ──────────────────────────────────────────────
+  intl: ^0.19.0
+  uuid: ^4.4.2
+  logger: ^2.4.0
+  connectivity_plus: ^6.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  build_runner: ^2.4.12
+  riverpod_generator: ^2.4.3
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - .env
+    - assets/images/
+    - assets/fonts/
+    - assets/map_style.json
+
+  fonts:
+    - family: PressStart2P
+      fonts:
+        - asset: assets/fonts/PressStart2P-Regular.ttf

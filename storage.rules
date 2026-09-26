@@ -1,0 +1,12 @@
+# Firebase Storage is NOT used in this project.
+# All image uploads are handled by Cloudinary.
+# See: lib/data/services/cloudinary_service.dart
+
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false; // blocked — Cloudinary handles all images
+    }
+  }
+}

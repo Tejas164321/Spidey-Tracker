@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /spots/{spotId} {
+      // ── READ: any authenticated user (including anonymous) ──
+      allow read: if request.auth != null;
+
+      // ── CREATE: authenticated, own userId, valid TTL ────────
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        // Max 4 hours TTL
+        && request.resource.data.expiresAt.toMillis() - request.time.toMillis() <= 14400000;
+
+      // ── UPDATE: owner can only update imageUrl field ─────────
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['imageUrl']);
+
+      // ── DELETE: owner only ────────────────────────────────────
+      allow delete: if request.auth != null
+        && resource.data.userId == request.auth.uid;
+    }
+  }
+}
