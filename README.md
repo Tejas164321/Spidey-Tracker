@@ -101,7 +101,7 @@ lib/
 ---
 
 ## 🔒 Security
-- Anonymous Firebase Auth — no PII collected
+- Anonymous Firebase Auth — no PII .
 - Coordinates rounded to ~1km precision
 - Images: max 5MB, owner-only upload/delete
 - Spots: max 4-hour TTL enforced server-side
