@@ -80,7 +80,7 @@ lib/
 
 ---
 
-## 🗃️ Firestore Data Model
+## 🗃️ Firestore Data Model.
 ```json
 {
   "spots": {
