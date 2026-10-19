@@ -16,7 +16,7 @@
 
 ## 🚀 Setup
 
-### 1. Clone and install
+### 1. Clone and install.
 ```bash
 flutter pub get
 ```
