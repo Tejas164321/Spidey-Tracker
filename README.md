@@ -41,7 +41,7 @@ Download from [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P) a
 assets/fonts/PressStart2P-Regular.ttf
 ```
 
-### 5. Firebase setup
+### 5. Firebase setup.
 ```bash
 # Install FlutterFire CLI
 dart pub global activate flutterfire_cli
