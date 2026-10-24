@@ -37,4 +37,55 @@ class LocationService {
       return null;
     }
   }
+
+  /// Quick check if GPS service is enabled and permission is granted.
+  Future<bool> isGpsReady() async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) return false;
+
+      final permission = await Geolocator.checkPermission();
+      return permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Interactive flow: prompts user to enable GPS and grant permission,
+  /// then immediately acquires the current high-accuracy position.
+  Future<Position?> requestAndEnableGps() async {
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        await Geolocator.openLocationSettings();
+        // Give time for user to toggle
+        await Future.delayed(const Duration(milliseconds: 800));
+        serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        if (!serviceEnabled) return null;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.deniedForever) {
+        await Geolocator.openAppSettings();
+        return null;
+      }
+
+      if (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always) {
+        return await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+          timeLimit: const Duration(seconds: 15),
+        );
+      }
+      return null;
+    } catch (e) {
+      _log.e('requestAndEnableGps failed', error: e);
+      return null;
+    }
+  }
 }
+

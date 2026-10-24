@@ -36,7 +36,7 @@ class SpideyTrackerApp extends StatelessWidget {
       title: 'Spidey Tracker',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.dark(
+        colorScheme: const ColorScheme.dark(
           primary: AppColors.neonBlue,
           secondary: AppColors.spiderRed,
           surface: AppColors.darkNavy,

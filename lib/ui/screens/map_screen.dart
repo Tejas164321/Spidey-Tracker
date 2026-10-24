@@ -6,8 +6,10 @@ import '../../core/constants/app_colors.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/spot_notifier.dart';
 import '../widgets/bottom_ticker.dart';
+import 'spidey_hud_camera_screen.dart';
 import '../widgets/cta_buttons.dart';
 import '../widgets/footer_branding.dart';
+import '../widgets/gps_needed_card.dart';
 import '../widgets/hanging_mini_spidey.dart';
 import '../widgets/pixel_border_frame.dart';
 import '../widgets/spidey_header.dart';
@@ -25,6 +27,7 @@ class MapScreen extends ConsumerStatefulWidget {
 
 class _MapScreenState extends ConsumerState<MapScreen> {
   bool _isHangingSpidey = false;
+  bool _dismissedGpsWarning = false;
 
   @override
   void initState() {
@@ -44,29 +47,33 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final profileService = ref.read(spideyProfileServiceProvider);
     final savedName = await profileService.getSpideyName();
 
-    if (savedName == null || savedName.trim().isEmpty) {
+    String alias = savedName ?? '';
+    if (alias.trim().isEmpty) {
       if (!mounted) return;
-      // Prompt mandatory Spidey Name Dialog
+      // Prompt Spidey Name Dialog
       final enteredName = await SpideyIdentityDialog.show(
         context,
-        isMandatory: true,
+        isMandatory: false,
       );
       if (enteredName != null && enteredName.trim().isNotEmpty) {
-        ref.read(userSpideyNameProvider.notifier).state = enteredName.trim();
-        // Auto-broadcast initial location onto map
-        await _autoBroadcastInitialLocation(enteredName.trim());
+        alias = enteredName.trim();
+        ref.read(userSpideyNameProvider.notifier).state = alias;
+      } else {
+        alias = 'Peter Parker (Earth-616)';
+        ref.read(userSpideyNameProvider.notifier).state = alias;
       }
     } else {
-      ref.read(userSpideyNameProvider.notifier).state = savedName.trim();
-      // Auto-broadcast initial location onto map
-      await _autoBroadcastInitialLocation(savedName.trim());
+      ref.read(userSpideyNameProvider.notifier).state = alias.trim();
     }
+
+    // Auto-mark current location on app open as soon as GPS is ready (valid for 3 hours)
+    await _autoMarkCurrentLocation(alias);
   }
 
-  Future<void> _autoBroadcastInitialLocation(String name) async {
+  Future<void> _autoMarkCurrentLocation(String name) async {
     await ref
         .read(spotNotifierProvider.notifier)
-        .autoBroadcastInitialLocation(nickname: name);
+        .autoMarkInitialLocationOnAppOpen(nickname: name);
   }
 
   Future<void> _openChangeIdentityDialog() async {
@@ -83,15 +90,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     }
   }
 
-  /// High-accuracy beacon update on every click (vanishes older spot, updates fresh one)
+  /// High-accuracy beacon update on every click (updates position, resets 3-hr expiry, preserves image)
   Future<void> _onDropAccurateBeacon() async {
     HapticFeedback.heavyImpact();
 
     var spideyName = ref.read(userSpideyNameProvider);
     if (spideyName.trim().isEmpty) {
-      final entered = await SpideyIdentityDialog.show(context, isMandatory: true);
-      if (entered == null || entered.trim().isEmpty) return;
-      spideyName = entered.trim();
+      final entered = await SpideyIdentityDialog.show(context, isMandatory: false);
+      spideyName = (entered != null && entered.trim().isNotEmpty)
+          ? entered.trim()
+          : 'Peter Parker (Earth-616)';
       ref.read(userSpideyNameProvider.notifier).state = spideyName;
     }
 
@@ -111,7 +119,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'ACQUIRING GPS LOCK...\nDEPLOYING SPIDER-TRACER TO GRID.',
+                'UPDATING GPS COORDS...\nRELOCATING SPIDER-TRACER (ACTIVE 3H).',
                 style: GoogleFonts.pressStart2p(
                   fontSize: 7,
                   color: Colors.white,
@@ -125,10 +133,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       ),
     );
 
-    // Call notifier to replace existing spot with fresh accurate coordinates
-    await ref.read(spotNotifierProvider.notifier).shareSpidey(
+    // Call notifier to update location to fresh coordinates and refresh 3-hour expiry
+    await ref.read(spotNotifierProvider.notifier).updateLocationOnMove(
           nickname: spideyName,
-          replaceExisting: true,
         );
   }
 
@@ -188,9 +195,65 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     );
   }
 
+  Future<void> _onBugleSnapshot() async {
+    final spideyName = ref.read(userSpideyNameProvider);
+    HapticFeedback.heavyImpact();
+    final published = await SpideyHudCameraScreen.open(
+      context,
+      spideyName: spideyName,
+    );
+
+    if (published == true && mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF070E1C),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(4),
+            side: const BorderSide(color: AppColors.goldenYellow, width: 2),
+          ),
+          content: Row(
+            children: [
+              const Text('📸', style: TextStyle(fontSize: 22)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'DAILY BUGLE SCOOP PUBLISHED!',
+                      style: GoogleFonts.pressStart2p(
+                        fontSize: 8,
+                        color: AppColors.goldenYellow,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'ALLIES ACROSS THE MULTIVERSE CAN VIEW YOUR SNAPSHOT BEFORE IT VANISHES.',
+                      style: GoogleFonts.pressStart2p(
+                        fontSize: 6,
+                        color: Colors.white,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final spideyName = ref.watch(userSpideyNameProvider);
+    final spotState = ref.watch(spotNotifierProvider);
 
     // Listen to spot status changes for user feedback
     ref.listen(spotNotifierProvider, (prev, next) {
@@ -211,7 +274,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'BEACON ACCURATELY DEPLOYED!\nLIVE AS: $spideyName',
+                    'SPIDER-TRACER ACTIVE (3H)!\nCOORDS LOCKED • $spideyName',
                     style: GoogleFonts.pressStart2p(
                       fontSize: 7,
                       color: Colors.white,
@@ -271,7 +334,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   ),
 
                   // ── 3. Bottom Explanatory Multiverse Ticker ────────────
-                  BottomTicker(onShare: _onPingRadar),
+                  BottomTicker(
+                    onBugleSnap: _onBugleSnapshot,
+                  ),
 
                   // ── 4. Tactile Arcade Dual Action Buttons ──────────────
                   CtaButtons(
@@ -293,6 +358,26 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 anchorX: 29.0,
                 anchorY: 48.0,
               ),
+
+              // ── 7. Center Warning Message when GPS is needed ────────
+              if (spotState.isGpsNeeded && !_dismissedGpsWarning)
+                Positioned.fill(
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.65),
+                    alignment: Alignment.center,
+                    child: GpsNeededCard(
+                      isLoading: spotState.status == SpotStatus.loading,
+                      onActivate: () async {
+                        await ref
+                            .read(spotNotifierProvider.notifier)
+                            .activateGpsAndMarkSpot(nickname: spideyName);
+                      },
+                      onDismiss: () {
+                        setState(() => _dismissedGpsWarning = true);
+                      },
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

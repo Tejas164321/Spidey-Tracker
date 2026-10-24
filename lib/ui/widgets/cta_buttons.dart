@@ -45,7 +45,7 @@ class CtaButtons extends StatelessWidget {
           Expanded(
             child: _ComicPixelButton(
               title: 'SPIDER-TRACER',
-              subtitle: '🕷️ TAG COORDS',
+              subtitle: '🕷️ UPDATE SPOT (3H)',
               buttonColor: const Color(0xFFB71C1C),
               textColor: Colors.white,
               subTextColor: Colors.white70,

@@ -106,25 +106,11 @@ class _FooterBrandingState extends State<FooterBranding>
   Widget _spideyTerminalHUD() {
     return Row(
       children: [
-        // Cute 2D Comic Spider-Man Face with Animated Eye Blinking near GRID OPERATIVE OS
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.darkNavy,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: Colors.black, width: 2),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black,
-                offset: Offset(0, 2),
-                blurRadius: 0,
-              ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: const CutePixelSpideyFace(
-            size: 34,
+        // Cute Chibi Pixel Spider-Man Face (No square box frame)
+        const Padding(
+          padding: EdgeInsets.only(left: 2, right: 8),
+          child: CutePixelSpideyFace(
+            size: 44,
             showGlow: false,
           ),
         ),

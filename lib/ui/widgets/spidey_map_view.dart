@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' hide Size;
 import '../../core/constants/app_colors.dart';
@@ -117,17 +116,22 @@ class _SpideyMapViewState extends ConsumerState<SpideyMapView> {
           right: 14,
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xDD090D1A),
+              color: const Color(0xB3081428), // 70% glassmorphic deep navy
               shape: BoxShape.circle,
               border: Border.all(
-                color: AppColors.spiderRed,
-                width: 2.2,
+                color: AppColors.neonBlue.withValues(alpha: 0.65),
+                width: 1.6,
               ),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
-                  color: Colors.black,
-                  offset: Offset(2, 3),
-                  blurRadius: 0,
+                  color: AppColors.neonBlue.withValues(alpha: 0.25),
+                  blurRadius: 12,
+                  spreadRadius: 1,
+                ),
+                const BoxShadow(
+                  color: Colors.black45,
+                  offset: Offset(1, 3),
+                  blurRadius: 4,
                 ),
               ],
             ),

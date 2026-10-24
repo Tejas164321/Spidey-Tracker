@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// Standard lifespan for all Spider-Man beacons and scoops: exactly 3 hours
+const Duration kDefaultSpotLifetime = Duration(hours: 3);
+
 class SpotModel {
   final String id;
   final String userId;
@@ -28,16 +31,21 @@ class SpotModel {
   bool get isOwn => false; // set dynamically via userId comparison
 
   factory SpotModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final data = (doc.data() as Map<String, dynamic>?) ?? {};
+    final now = DateTime.now();
     return SpotModel(
       id:        doc.id,
-      userId:    data['userId']   as String,
-      nickname:  data['nickname'] as String,
-      latitude:  (data['latitude']  as num).toDouble(),
-      longitude: (data['longitude'] as num).toDouble(),
+      userId:    data['userId']   as String? ?? '',
+      nickname:  data['nickname'] as String? ?? 'Peter Parker (Earth-616)',
+      latitude:  (data['latitude']  as num?)?.toDouble() ?? 0.0,
+      longitude: (data['longitude'] as num?)?.toDouble() ?? 0.0,
       imageUrl:  data['imageUrl']  as String?,
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
-      expiresAt: (data['expiresAt'] as Timestamp).toDate(),
+      createdAt: data['createdAt'] is Timestamp
+          ? (data['createdAt'] as Timestamp).toDate()
+          : now,
+      expiresAt: data['expiresAt'] is Timestamp
+          ? (data['expiresAt'] as Timestamp).toDate()
+          : now.add(kDefaultSpotLifetime),
       city:      data['city'] as String? ?? '',
     );
   }
@@ -55,12 +63,27 @@ class SpotModel {
     };
   }
 
-  SpotModel copyWith({String? imageUrl}) {
+  SpotModel copyWith({
+    String? id,
+    String? userId,
+    String? nickname,
+    double? latitude,
+    double? longitude,
+    String? imageUrl,
+    DateTime? createdAt,
+    DateTime? expiresAt,
+    String? city,
+  }) {
     return SpotModel(
-      id: id, userId: userId, nickname: nickname,
-      latitude: latitude, longitude: longitude,
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      nickname: nickname ?? this.nickname,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
       imageUrl: imageUrl ?? this.imageUrl,
-      createdAt: createdAt, expiresAt: expiresAt, city: city,
+      createdAt: createdAt ?? this.createdAt,
+      expiresAt: expiresAt ?? this.expiresAt,
+      city: city ?? this.city,
     );
   }
 

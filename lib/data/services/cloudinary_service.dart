@@ -26,10 +26,11 @@ class CloudinaryService {
     try {
       final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final publicId = 'spots/$userId/${_uuid.v4()}';
+      const folder = 'spidey_tracker/spots';
 
-      // Build signature: SHA-1 of "public_id=...&timestamp=...&secret"
+      // Build signature: SHA-1 of alphabetical params: "folder=...&public_id=...&timestamp=...&secret"
       final signaturePayload =
-          'public_id=$publicId&timestamp=$timestamp${AppEnv.cloudinaryApiSecret}';
+          'folder=$folder&public_id=$publicId&timestamp=$timestamp${AppEnv.cloudinaryApiSecret}';
       final signature = sha1
           .convert(utf8.encode(signaturePayload))
           .toString();
@@ -43,7 +44,7 @@ class CloudinaryService {
         'timestamp': timestamp.toString(),
         'public_id': publicId,
         'signature': signature,
-        'folder':    'spidey_tracker/spots',
+        'folder':    folder,
       });
 
       final response = await _dio.post(

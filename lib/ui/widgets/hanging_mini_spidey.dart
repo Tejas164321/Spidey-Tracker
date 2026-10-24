@@ -258,9 +258,9 @@ class _HangingMiniSpideyState extends State<HangingMiniSpidey>
                             ),
                             child: Stack(
                               children: [
-                                Positioned.fill(
+                                const Positioned.fill(
                                   child: CustomPaint(
-                                    painter: _MiniWebMeshTexturePainter(),
+                                    painter: _kMiniWebMesh,
                                   ),
                                 ),
                                 Column(
@@ -747,7 +747,11 @@ class _DetailedUpsideDownSpideyPainter extends CustomPainter {
 }
 
 /// Subtle 2D Spider-Man web-mesh texture watermark for the radar telemetry badge
+const _kMiniWebMesh = _MiniWebMeshTexturePainter();
+
 class _MiniWebMeshTexturePainter extends CustomPainter {
+  const _MiniWebMeshTexturePainter();
+
   @override
   void paint(Canvas canvas, Size size) {
     final webPaint = Paint()

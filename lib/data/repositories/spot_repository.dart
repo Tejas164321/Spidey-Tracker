@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:logger/logger.dart';
 import '../models/spot_model.dart';
 
@@ -12,16 +13,51 @@ class SpotRepository {
       _firestore.collection('spots');
 
   // ── Stream of active (non-expired) spots ──────────────────
-  Stream<List<SpotModel>> watchActiveSpots() {
+  /// Currently GLOBAL across the multiverse. All active spots worldwide are streamed.
+  /// In the future, pass [radiusKm] with [userLat] and [userLng] to limit spots to a local
+  /// radius and prevent clutter on mobile screens.
+  Stream<List<SpotModel>> watchActiveSpots({
+    double? radiusKm,
+    double? userLat,
+    double? userLng,
+  }) {
     final now = Timestamp.fromDate(DateTime.now());
     return _collection
         .where('expiresAt', isGreaterThan: now)
         .orderBy('expiresAt', descending: false)
         .snapshots()
-        .map((snap) => snap.docs
-            .map(SpotModel.fromFirestore)
-            .where((s) => !s.isExpired)
-            .toList())
+        .map((snap) {
+          final list = snap.docs
+              .map(SpotModel.fromFirestore)
+              .where((s) => !s.isExpired)
+              .toList();
+
+          // Strictly enforce: ONE PIN PER USER / PHONE AT ALL TIMES
+          // If a user has multiple active spots, keep strictly the newest one.
+          final Map<String, SpotModel> userLatest = {};
+          for (final spot in list) {
+            final existing = userLatest[spot.userId];
+            if (existing == null || spot.createdAt.isAfter(existing.createdAt)) {
+              userLatest[spot.userId] = spot;
+            }
+          }
+          final uniqueList = userLatest.values.toList();
+
+          // Future radius filter hook (currently global if radiusKm is null)
+          if (radiusKm != null && userLat != null && userLng != null) {
+            return uniqueList.where((spot) {
+              final distanceMeters = Geolocator.distanceBetween(
+                userLat,
+                userLng,
+                spot.latitude,
+                spot.longitude,
+              );
+              return distanceMeters <= (radiusKm * 1000);
+            }).toList();
+          }
+
+          return uniqueList;
+        })
         .handleError((e) {
           _log.w('watchActiveSpots stream error: $e');
           return <SpotModel>[];
@@ -47,9 +83,47 @@ class SpotRepository {
     }
   }
 
-  // ── Update image URL after upload ─────────────────────────
-  Future<void> updateSpotImage(String spotId, String imageUrl) async {
-    await _collection.doc(spotId).update({'imageUrl': imageUrl});
+  // ── Update existing spot coordinates & refresh 3-hour expiry ──
+  Future<void> updateSpotLocation({
+    required String spotId,
+    required double latitude,
+    required double longitude,
+    required DateTime expiresAt,
+  }) async {
+    try {
+      await _collection.doc(spotId).update({
+        'latitude': latitude,
+        'longitude': longitude,
+        'expiresAt': Timestamp.fromDate(expiresAt),
+        'updatedAt': Timestamp.fromDate(DateTime.now()),
+      });
+      _log.i('Spot location updated: $spotId');
+    } catch (e) {
+      _log.e('updateSpotLocation failed', error: e);
+      rethrow;
+    }
+  }
+
+  // ── Update image URL and optional headline after upload ───
+  Future<void> updateSpotImage(
+    String spotId,
+    String imageUrl, {
+    String? headline,
+  }) async {
+    final data = <String, dynamic>{'imageUrl': imageUrl};
+    if (headline != null && headline.trim().isNotEmpty) {
+      data['city'] = headline.trim();
+    }
+    await _collection.doc(spotId).update(data);
+    _log.i('Spot image updated: $spotId');
+  }
+
+  // ── Full merge update of a spot ───────────────────────────
+  Future<void> updateSpot(SpotModel spot) async {
+    await _collection
+        .doc(spot.id)
+        .set(spot.toFirestore(), SetOptions(merge: true));
+    _log.i('Spot updated in full: ${spot.id}');
   }
 
   // ── Delete own spot ───────────────────────────────────────

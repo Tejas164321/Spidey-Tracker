@@ -7,8 +7,12 @@ import '../../providers/spot_notifier.dart';
 
 /// Bottom animated ticker bar — Spiderman cyber avatar + explanatory scrolling multiverse telemetry + tactile arcade action button.
 class BottomTicker extends ConsumerStatefulWidget {
-  const BottomTicker({super.key, required this.onShare});
-  final VoidCallback onShare;
+  const BottomTicker({
+    super.key,
+    required this.onBugleSnap,
+  });
+
+  final VoidCallback onBugleSnap;
 
   @override
   ConsumerState<BottomTicker> createState() => _BottomTickerState();
@@ -21,7 +25,7 @@ class _BottomTickerState extends ConsumerState<BottomTicker>
   late final AnimationController _pulseCtrl;
 
   static const String _tickerMessage =
-      '🕸️ BUILT FOR FRIENDLY NEIGHBORHOOD HEROES WORLDWIDE  ■  ⚡ TAP SPIDEY SENSE TO LOCATE ALLIES  ■  🕷️ LAUNCH SPIDER-TRACER TO JOIN THE GRID  ■  ⏳ TRACERS AUTO-VANISH AFTER 4 HOURS  ■  🎯 EARTH-616 • EARTH-1610 • EARTH-65 DETECTED  ■  ';
+      '🕷️ GLOBAL SPIDER-GRID ACTIVE (VANISHES IN 3H)  ■  📍 MOVED? TAP SPIDER-TRACER TO RELOCATE  ■  📸 SNAP EVIDENCE OR ADD MULTIVERSE PHOTOS  ■  ⏳ SPOTS AUTO-VANISH AFTER 3 HOURS  ■  ⚡ TAP SPIDEY SENSE TO LOCATE ALLIES  ■  🌐 GLOBAL COVERAGE DETECTED  ■  ';
 
   @override
   void initState() {
@@ -83,7 +87,10 @@ class _BottomTickerState extends ConsumerState<BottomTicker>
             child: Stack(
               alignment: Alignment.center,
               children: [
-                const Text('🕷️', style: TextStyle(fontSize: 22)),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text('🕷️', style: TextStyle(fontSize: 20)),
+                ),
                 // Mini LIVE status pill
                 Positioned(
                   bottom: 3,
@@ -139,11 +146,11 @@ class _BottomTickerState extends ConsumerState<BottomTicker>
             ),
           ),
 
-          // ── Right: Comic Pixelated Spider-Man Pulse Trigger ──
-          _ComicSpideyPulseTrigger(
+          // ── Right: Daily Bugle Scoop Snapshot Trigger ──────
+          _ComicBugleSnapTrigger(
             isLoading: isLoading,
             pulseValue: _pulseCtrl,
-            onTap: widget.onShare,
+            onTap: widget.onBugleSnap,
           ),
         ],
       ),
@@ -151,9 +158,9 @@ class _BottomTickerState extends ConsumerState<BottomTicker>
   }
 }
 
-/// Detailed comic pixelated Spider-Man gadget trigger button
-class _ComicSpideyPulseTrigger extends StatefulWidget {
-  const _ComicSpideyPulseTrigger({
+/// Detailed comic Peter Parker / Daily Bugle shutter trigger button
+class _ComicBugleSnapTrigger extends StatefulWidget {
+  const _ComicBugleSnapTrigger({
     required this.isLoading,
     required this.pulseValue,
     required this.onTap,
@@ -164,11 +171,10 @@ class _ComicSpideyPulseTrigger extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_ComicSpideyPulseTrigger> createState() =>
-      _ComicSpideyPulseTriggerState();
+  State<_ComicBugleSnapTrigger> createState() => _ComicBugleSnapTriggerState();
 }
 
-class _ComicSpideyPulseTriggerState extends State<_ComicSpideyPulseTrigger> {
+class _ComicBugleSnapTriggerState extends State<_ComicBugleSnapTrigger> {
   bool _pressed = false;
 
   @override
@@ -186,7 +192,7 @@ class _ComicSpideyPulseTriggerState extends State<_ComicSpideyPulseTrigger> {
       onTapCancel: () => setState(() => _pressed = false),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 60),
-        width: 64,
+        width: 68,
         height: double.infinity,
         transform: Matrix4.translationValues(0, _pressed ? 2 : 0, 0),
         decoration: BoxDecoration(
@@ -209,8 +215,6 @@ class _ComicSpideyPulseTriggerState extends State<_ComicSpideyPulseTrigger> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-
-            // Content
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -224,7 +228,7 @@ class _ComicSpideyPulseTriggerState extends State<_ComicSpideyPulseTrigger> {
                     ),
                   )
                 else ...[
-                  // Detailed Spider-Web Radar icon with animated wave
+                  // Animated Shutter Camera Icon with Flash Pulse
                   AnimatedBuilder(
                     animation: widget.pulseValue,
                     builder: (_, __) {
@@ -236,12 +240,12 @@ class _ComicSpideyPulseTriggerState extends State<_ComicSpideyPulseTrigger> {
                             height: 5,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppColors.yellowButton.withValues(
-                                alpha: 0.5 + 0.5 * widget.pulseValue.value,
+                              color: AppColors.goldenYellow.withValues(
+                                alpha: 0.6 + 0.4 * widget.pulseValue.value,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.yellowButton.withValues(
+                                  color: AppColors.goldenYellow.withValues(
                                     alpha: 0.8 * widget.pulseValue.value,
                                   ),
                                   blurRadius: 4,
@@ -251,9 +255,9 @@ class _ComicSpideyPulseTriggerState extends State<_ComicSpideyPulseTrigger> {
                           ),
                           const SizedBox(width: 3),
                           const Icon(
-                            Icons.sensors,
+                            Icons.camera_alt,
                             color: Colors.white,
-                            size: 16,
+                            size: 15,
                           ),
                         ],
                       );
@@ -261,20 +265,20 @@ class _ComicSpideyPulseTriggerState extends State<_ComicSpideyPulseTrigger> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'PULSE',
+                    'BUGLE',
                     style: GoogleFonts.pressStart2p(
-                      fontSize: 6,
+                      fontSize: 5.5,
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
+                      letterSpacing: 0.4,
                     ),
                   ),
                   const SizedBox(height: 1),
                   Text(
-                    'RADAR',
+                    'SNAP',
                     style: GoogleFonts.pressStart2p(
-                      fontSize: 4,
-                      color: AppColors.yellowButton,
+                      fontSize: 5,
+                      color: AppColors.goldenYellow,
                       letterSpacing: 0.4,
                     ),
                   ),
