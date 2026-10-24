@@ -16,7 +16,7 @@
 
 ## 🚀 Setup
 
-### 1. Clone and install
+### 1. Clone and install.
 ```bash
 flutter pub get
 ```
@@ -41,7 +41,7 @@ Download from [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P) a
 assets/fonts/PressStart2P-Regular.ttf
 ```
 
-### 5. Firebase setup
+### 5. Firebase setup.
 ```bash
 # Install FlutterFire CLI
 dart pub global activate flutterfire_cli
@@ -80,7 +80,7 @@ lib/
 
 ---
 
-## 🗃️ Firestore Data Model
+## 🗃️ Firestore Data Model.
 ```json
 {
   "spots": {
@@ -101,7 +101,7 @@ lib/
 ---
 
 ## 🔒 Security
-- Anonymous Firebase Auth — no PII collected
+- Anonymous Firebase Auth — no PII .
 - Coordinates rounded to ~1km precision
 - Images: max 5MB, owner-only upload/delete
 - Spots: max 4-hour TTL enforced server-side
