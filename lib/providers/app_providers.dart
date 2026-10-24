@@ -5,6 +5,7 @@ import '../data/repositories/spot_repository.dart';
 import '../data/services/auth_service.dart';
 import '../data/services/cloudinary_service.dart';
 import '../data/services/location_service.dart';
+import '../data/services/spidey_profile_service.dart';
 
 // ── Firebase singletons ───────────────────────────────────
 final firestoreProvider = Provider<FirebaseFirestore>(
@@ -24,6 +25,11 @@ final locationServiceProvider = Provider<LocationService>(
 final cloudinaryServiceProvider = Provider<CloudinaryService>(
   (_) => CloudinaryService(),
 );
+final spideyProfileServiceProvider = Provider<SpideyProfileService>(
+  (_) => SpideyProfileService(),
+);
+final userSpideyNameProvider = StateProvider<String>((ref) => '');
+final spideySenseTriggerProvider = StateProvider<int>((ref) => 0);
 
 // ── Repository ────────────────────────────────────────────
 final spotRepositoryProvider = Provider<SpotRepository>(

@@ -21,7 +21,11 @@ class SpotRepository {
         .map((snap) => snap.docs
             .map(SpotModel.fromFirestore)
             .where((s) => !s.isExpired)
-            .toList());
+            .toList())
+        .handleError((e) {
+          _log.w('watchActiveSpots stream error: $e');
+          return <SpotModel>[];
+        });
   }
 
   // ── Single spot by ID ─────────────────────────────────────
@@ -54,15 +58,40 @@ class SpotRepository {
     _log.i('Spot deleted: $spotId');
   }
 
-  // ── Check if user already has active spot ─────────────────
+  // ── Check if user already has active spot (no composite index needed) ──
   Future<SpotModel?> getActiveSpotForUser(String userId) async {
-    final now = Timestamp.fromDate(DateTime.now());
-    final query = await _collection
-        .where('userId', isEqualTo: userId)
-        .where('expiresAt', isGreaterThan: now)
-        .limit(1)
-        .get();
-    if (query.docs.isEmpty) return null;
-    return SpotModel.fromFirestore(query.docs.first);
+    try {
+      final query = await _collection
+          .where('userId', isEqualTo: userId)
+          .get();
+      if (query.docs.isEmpty) return null;
+
+      final now = DateTime.now();
+      for (final doc in query.docs) {
+        final spot = SpotModel.fromFirestore(doc);
+        if (spot.expiresAt.isAfter(now)) {
+          return spot;
+        }
+      }
+      return null;
+    } catch (e) {
+      _log.w('getActiveSpotForUser error: $e');
+      return null;
+    }
+  }
+
+  // ── Delete all existing spots for a user ───────────────────
+  Future<void> deleteAllSpotsForUser(String userId) async {
+    try {
+      final query = await _collection
+          .where('userId', isEqualTo: userId)
+          .get();
+      for (final doc in query.docs) {
+        await doc.reference.delete();
+      }
+      _log.i('Cleared older spots for user: $userId');
+    } catch (e) {
+      _log.w('deleteAllSpotsForUser error: $e');
+    }
   }
 }

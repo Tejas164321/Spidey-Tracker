@@ -4,9 +4,8 @@ import 'package:logger/logger.dart';
 class LocationService {
   final _log = Logger();
 
-  /// Request permissions and return current position.
-  /// Rounds to ~1 km precision for privacy.
-  Future<Position?> getCurrentLocation() async {
+  /// Request permissions and return current accurate position.
+  Future<Position?> getCurrentLocation({bool highAccuracy = true}) async {
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
@@ -28,32 +27,14 @@ class LocationService {
       }
 
       final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 15),
-        ),
+        desiredAccuracy: highAccuracy ? LocationAccuracy.high : LocationAccuracy.medium,
+        timeLimit: const Duration(seconds: 15),
       );
 
-      // Round to ~1 km for privacy
-      return Position(
-        latitude:  _roundTo1km(pos.latitude),
-        longitude: _roundTo1km(pos.longitude),
-        timestamp: pos.timestamp,
-        accuracy: pos.accuracy,
-        altitude: pos.altitude,
-        altitudeAccuracy: pos.altitudeAccuracy,
-        heading: pos.heading,
-        headingAccuracy: pos.headingAccuracy,
-        speed: pos.speed,
-        speedAccuracy: pos.speedAccuracy,
-      );
+      return pos;
     } catch (e) {
       _log.e('Location fetch failed', error: e);
       return null;
     }
   }
-
-  /// Round coordinate to ~1 km precision (2 decimal places ≈ 1.1 km).
-  double _roundTo1km(double coord) =>
-      (coord * 100).roundToDouble() / 100;
 }

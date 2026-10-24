@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_strings.dart';
 import '../../providers/spot_notifier.dart';
 
-/// Bottom animated ticker bar — Spiderman pixel art + scrolling text + play button.
+/// Bottom animated ticker bar — Spiderman cyber avatar + explanatory scrolling multiverse telemetry + tactile arcade action button.
 class BottomTicker extends ConsumerStatefulWidget {
   const BottomTicker({super.key, required this.onShare});
   final VoidCallback onShare;
@@ -15,26 +15,37 @@ class BottomTicker extends ConsumerStatefulWidget {
 }
 
 class _BottomTickerState extends ConsumerState<BottomTicker>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _scrollCtrl;
   late final Animation<Offset> _offset;
+  late final AnimationController _pulseCtrl;
+
+  static const String _tickerMessage =
+      '🕸️ BUILT FOR FRIENDLY NEIGHBORHOOD HEROES WORLDWIDE  ■  ⚡ TAP SPIDEY SENSE TO LOCATE ALLIES  ■  🕷️ LAUNCH SPIDER-TRACER TO JOIN THE GRID  ■  ⏳ TRACERS AUTO-VANISH AFTER 4 HOURS  ■  🎯 EARTH-616 • EARTH-1610 • EARTH-65 DETECTED  ■  ';
 
   @override
   void initState() {
     super.initState();
     _scrollCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 12),
+      duration: const Duration(seconds: 20),
     )..repeat();
+
     _offset = Tween<Offset>(
       begin: const Offset(1, 0),
       end: const Offset(-1, 0),
     ).animate(_scrollCtrl);
+
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
   }
 
   @override
   void dispose() {
     _scrollCtrl.dispose();
+    _pulseCtrl.dispose();
     super.dispose();
   }
 
@@ -44,56 +55,234 @@ class _BottomTickerState extends ConsumerState<BottomTicker>
     final isLoading = spotState.status == SpotStatus.loading;
 
     return Container(
-      height: 56,
-      color: AppColors.darkNavy,
+      height: 52,
+      decoration: BoxDecoration(
+        color: AppColors.darkNavy,
+        border: Border.symmetric(
+          horizontal: BorderSide(
+            color: AppColors.neonBlue.withValues(alpha: 0.35),
+            width: 1.5,
+          ),
+        ),
+      ),
       child: Row(
         children: [
-          // ── Spiderman pixel art avatar ─────────────────
+          // ── Left: Cyber Spidey Operative Badge ───────────
           Container(
-            width: 52,
-            color: AppColors.spiderRed,
-            alignment: Alignment.center,
-            child: const Text('🕷️', style: TextStyle(fontSize: 28)),
-          ),
-          // ── Scrolling ticker text ──────────────────────
-          Expanded(
-            child: ClipRect(
-              child: SlideTransition(
-                position: _offset,
-                child: Text(
-                  AppStrings.tickerText * 3,
-                  style: GoogleFonts.pressStart2p(
-                    fontSize: 9,
-                    color: AppColors.textWhite,
-                    letterSpacing: 0.5,
+            width: 62,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              color: AppColors.deepBlue,
+              border: Border(
+                right: BorderSide(
+                  color: AppColors.neonBlue.withValues(alpha: 0.4),
+                  width: 1.5,
+                ),
+              ),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const Text('🕷️', style: TextStyle(fontSize: 22)),
+                // Mini LIVE status pill
+                Positioned(
+                  bottom: 3,
+                  child: AnimatedBuilder(
+                    animation: _pulseCtrl,
+                    builder: (_, __) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: AppColors.spiderRed.withValues(
+                            alpha: 0.7 + 0.3 * _pulseCtrl.value,
+                          ),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                        child: Text(
+                          'LIVE',
+                          style: GoogleFonts.pressStart2p(
+                            fontSize: 4.5,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.visible,
-                  softWrap: false,
+                ),
+              ],
+            ),
+          ),
+
+          // ── Center: Meaningful Informative Scrolling Telemetry ─
+          Expanded(
+            child: Container(
+              color: AppColors.deepBlue.withValues(alpha: 0.4),
+              child: ClipRect(
+                child: SlideTransition(
+                  position: _offset,
+                  child: Center(
+                    child: Text(
+                      _tickerMessage * 2,
+                      style: GoogleFonts.pressStart2p(
+                        fontSize: 7.5,
+                        color: AppColors.textWhite,
+                        letterSpacing: 0.8,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.visible,
+                      softWrap: false,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-          // ── Play / Share button ────────────────────────
-          GestureDetector(
-            onTap: isLoading ? null : widget.onShare,
-            child: Container(
-              width: 48,
-              color: AppColors.greenButton,
-              alignment: Alignment.center,
-              child: isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.play_arrow, color: Colors.white, size: 28),
-            ),
+
+          // ── Right: Comic Pixelated Spider-Man Pulse Trigger ──
+          _ComicSpideyPulseTrigger(
+            isLoading: isLoading,
+            pulseValue: _pulseCtrl,
+            onTap: widget.onShare,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Detailed comic pixelated Spider-Man gadget trigger button
+class _ComicSpideyPulseTrigger extends StatefulWidget {
+  const _ComicSpideyPulseTrigger({
+    required this.isLoading,
+    required this.pulseValue,
+    required this.onTap,
+  });
+
+  final bool isLoading;
+  final Animation<double> pulseValue;
+  final VoidCallback onTap;
+
+  @override
+  State<_ComicSpideyPulseTrigger> createState() =>
+      _ComicSpideyPulseTriggerState();
+}
+
+class _ComicSpideyPulseTriggerState extends State<_ComicSpideyPulseTrigger> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) {
+        if (widget.isLoading) return;
+        setState(() => _pressed = true);
+        HapticFeedback.heavyImpact();
+      },
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        if (!widget.isLoading) widget.onTap();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 60),
+        width: 64,
+        height: double.infinity,
+        transform: Matrix4.translationValues(0, _pressed ? 2 : 0, 0),
+        decoration: BoxDecoration(
+          color: AppColors.spiderRed, // Pure Spider-Man Red Comic Base
+          border: const Border(
+            left: BorderSide(color: Colors.black, width: 2.2),
+            top: BorderSide(color: Color(0xFFD32F2F), width: 1.5),
+            bottom: BorderSide(color: Colors.black, width: 2.5),
+          ),
+          boxShadow: _pressed
+              ? []
+              : const [
+                  BoxShadow(
+                    color: Colors.black,
+                    offset: Offset(-1, 2),
+                    blurRadius: 0,
+                  ),
+                ],
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+
+            // Content
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (widget.isLoading)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                else ...[
+                  // Detailed Spider-Web Radar icon with animated wave
+                  AnimatedBuilder(
+                    animation: widget.pulseValue,
+                    builder: (_, __) {
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.yellowButton.withValues(
+                                alpha: 0.5 + 0.5 * widget.pulseValue.value,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.yellowButton.withValues(
+                                    alpha: 0.8 * widget.pulseValue.value,
+                                  ),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          const Icon(
+                            Icons.sensors,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'PULSE',
+                    style: GoogleFonts.pressStart2p(
+                      fontSize: 6,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    'RADAR',
+                    style: GoogleFonts.pressStart2p(
+                      fontSize: 4,
+                      color: AppColors.yellowButton,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

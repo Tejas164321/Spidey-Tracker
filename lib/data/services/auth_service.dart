@@ -20,8 +20,8 @@ class AuthService {
       _log.i('Signed in anonymously: ${cred.user?.uid}');
       return cred.user;
     } catch (e) {
-      _log.e('Anonymous sign-in failed', error: e);
-      rethrow;
+      _log.w('Anonymous sign-in failed (check Firebase Console Anonymous Auth): $e');
+      return null;
     }
   }
 

@@ -18,6 +18,7 @@ abstract class AppColors {
   static const Color spiderRed    = Color(0xFFCC0000);
   static const Color spiderRedBg  = Color(0xFF8B0000);
   static const Color goldenYellow = Color(0xFFFFCC00);
+  static const Color yellowButton = Color(0xFFFFCC00);
   static const Color orangeCorner = Color(0xFFFF6600);
   static const Color greenAction  = Color(0xFF00AA44);
   static const Color greenButton  = Color(0xFF22CC55);

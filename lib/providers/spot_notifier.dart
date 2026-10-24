@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:uuid/uuid.dart';
 import '../data/models/spot_model.dart';
 import 'app_providers.dart';
 
@@ -44,62 +42,63 @@ class SpotNotifier extends StateNotifier<SpotState> {
   SpotNotifier(this._ref) : super(const SpotState());
 
   final Ref _ref;
-  final _uuid = const Uuid();
   final _picker = ImagePicker();
 
-  Future<void> shareSpidey({String nickname = 'SpideyFan'}) async {
+  /// Drop or update a Spidey Beacon accurately on the grid.
+  /// If [replaceExisting] is true, deletes any existing active spot first.
+  Future<void> shareSpidey({
+    String nickname = 'Peter Parker (Earth-616)',
+    bool replaceExisting = true,
+  }) async {
     state = state.copyWith(status: SpotStatus.loading);
 
     try {
-      // 1. Auth
+      // 1. Auth (anonymously)
       final auth = _ref.read(authServiceProvider);
-      final user = await auth.signInAnonymously();
-      if (user == null) throw Exception('Auth failed');
+      var user = auth.currentUser;
+      user ??= await auth.signInAnonymously();
+      final uid = user?.uid ?? 'anon_${DateTime.now().millisecondsSinceEpoch}';
 
-      // 2. Check existing active spot
+      // 2. Check and clear existing spots for this user if replacing
       final repo = _ref.read(spotRepositoryProvider);
-      final existing = await repo.getActiveSpotForUser(user.uid);
-      if (existing != null) {
-        state = state.copyWith(
-          status: SpotStatus.success,
-          myActiveSpot: existing,
-        );
-        return;
+      if (replaceExisting) {
+        await repo.deleteAllSpotsForUser(uid);
       }
 
-      // 3. Location
+      // 3. Fetch fresh high-accuracy GPS coordinates
       final locationSvc = _ref.read(locationServiceProvider);
-      final pos = await locationSvc.getCurrentLocation();
+      final pos = await locationSvc.getCurrentLocation(highAccuracy: true);
       if (pos == null) {
         state = state.copyWith(
           status: SpotStatus.error,
-          errorMessage: 'Could not get location',
+          errorMessage: 'Could not acquire accurate GPS location.',
         );
         return;
       }
 
-      // 4. Build spot
+      // 4. Build fresh spot
       final now = DateTime.now();
       var spot = SpotModel(
-        id:        '',
-        userId:    user.uid,
-        nickname:  '$nickname${user.uid.substring(0, 4).toUpperCase()}',
-        latitude:  pos.latitude,
+        id: '',
+        userId: uid,
+        nickname: nickname.trim().isEmpty ? 'Peter Parker (Earth-616)' : nickname.trim(),
+        latitude: pos.latitude,
         longitude: pos.longitude,
         createdAt: now,
         expiresAt: now.add(const Duration(hours: 4)),
-        city:      '',
+        city: '',
       );
 
       // 5. Create in Firestore
       final spotId = await repo.createSpot(spot);
+      spot = spot.copyWith(imageUrl: null);
 
       // 6. Upload image via Cloudinary if any
       if (state.pendingImage != null) {
         final cloudinarySvc = _ref.read(cloudinaryServiceProvider);
         final url = await cloudinarySvc.uploadSpotImage(
           state.pendingImage!,
-          user.uid,
+          uid,
         );
         await repo.updateSpotImage(spotId, url);
         spot = spot.copyWith(imageUrl: url);
@@ -107,7 +106,17 @@ class SpotNotifier extends StateNotifier<SpotState> {
 
       state = state.copyWith(
         status: SpotStatus.success,
-        myActiveSpot: spot,
+        myActiveSpot: SpotModel(
+          id: spotId,
+          userId: spot.userId,
+          nickname: spot.nickname,
+          latitude: spot.latitude,
+          longitude: spot.longitude,
+          imageUrl: spot.imageUrl,
+          createdAt: spot.createdAt,
+          expiresAt: spot.expiresAt,
+          city: spot.city,
+        ),
         clearImage: true,
       );
     } catch (e) {
@@ -116,6 +125,23 @@ class SpotNotifier extends StateNotifier<SpotState> {
         errorMessage: e.toString(),
       );
     }
+  }
+
+  /// Broadcast initial location on app start if no spot currently active
+  Future<void> autoBroadcastInitialLocation({required String nickname}) async {
+    try {
+      final auth = _ref.read(authServiceProvider);
+      final uid = auth.uid;
+      if (uid != null) {
+        final repo = _ref.read(spotRepositoryProvider);
+        final existing = await repo.getActiveSpotForUser(uid);
+        if (existing != null) {
+          state = state.copyWith(myActiveSpot: existing);
+          return;
+        }
+      }
+      await shareSpidey(nickname: nickname, replaceExisting: true);
+    } catch (_) {}
   }
 
   Future<void> pickImage() async {

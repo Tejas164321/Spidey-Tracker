@@ -1,17 +1,17 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' hide Size;
 import '../../core/constants/app_colors.dart';
 import '../../data/models/spot_model.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/spot_notifier.dart';
+import '../widgets/spidey_avatar_badge.dart';
 import '../widgets/spider_web_radar.dart';
 import '../widgets/spot_detail_sheet.dart';
 
-/// Mapbox map widget with custom dark-navy style and Spidey spot markers.
+/// Mapbox map widget with custom dark-navy style, Spidey spot markers,
+/// clean HUD without badges, and interactive spider-web radar.
 class SpideyMapView extends ConsumerStatefulWidget {
   const SpideyMapView({super.key});
 
@@ -24,14 +24,72 @@ class _SpideyMapViewState extends ConsumerState<SpideyMapView> {
   PointAnnotationManager? _annotationManager;
   final Map<String, PointAnnotation> _annotations = {};
 
-  static const _initialCenter = Point(coordinates: Position(20.0, 20.0));
+  final _initialCenter = Point(coordinates: Position(20.0, 20.0));
   static const _initialZoom = 2.2;
 
   @override
   Widget build(BuildContext context) {
     final spotsAsync = ref.watch(activeSpotsProvider);
-    final mySpot = ref.watch(spotNotifierProvider).myActiveSpot;
     final myUid = ref.watch(authServiceProvider).uid;
+
+    // Smoothly fly camera to user's updated spot when deployed
+    ref.listen(spotNotifierProvider, (prev, next) {
+      final mySpot = next.myActiveSpot;
+      if (mySpot != null &&
+          prev?.myActiveSpot?.id != mySpot.id &&
+          _mapboxMap != null) {
+        try {
+          _mapboxMap?.flyTo(
+            CameraOptions(
+              center: Point(
+                coordinates: Position(mySpot.longitude, mySpot.latitude),
+              ),
+              zoom: 13.0,
+            ),
+            MapAnimationOptions(duration: 1200),
+          );
+        } catch (_) {}
+      }
+    });
+
+    // Spidey Sense trigger: focus camera on current location at optimal neighborhood range
+    ref.listen(spideySenseTriggerProvider, (prev, next) async {
+      if (next > 0 && _mapboxMap != null) {
+        double? targetLat;
+        double? targetLng;
+
+        final mySpot = ref.read(spotNotifierProvider).myActiveSpot;
+        if (mySpot != null) {
+          targetLat = mySpot.latitude;
+          targetLng = mySpot.longitude;
+        } else {
+          try {
+            final pos =
+                await ref.read(locationServiceProvider).getCurrentLocation();
+            if (pos != null) {
+              targetLat = pos.latitude;
+              targetLng = pos.longitude;
+            }
+          } catch (e) {
+            debugPrint('Spidey Sense GPS acquisition: $e');
+          }
+        }
+
+        if (targetLat != null && targetLng != null && _mapboxMap != null) {
+          try {
+            await _mapboxMap?.flyTo(
+              CameraOptions(
+                center: Point(
+                  coordinates: Position(targetLng, targetLat),
+                ),
+                zoom: 12.8, // Optimal focus range to locate nearby Spideys
+              ),
+              MapAnimationOptions(duration: 1100),
+            );
+          } catch (_) {}
+        }
+      }
+    });
 
     // Update markers when spots change
     spotsAsync.whenData((spots) {
@@ -40,39 +98,42 @@ class _SpideyMapViewState extends ConsumerState<SpideyMapView> {
 
     return Stack(
       children: [
-        // ── Mapbox Map ──────────────────────────────────
-        MapWidget(
-          key: const ValueKey('spideyMap'),
-          styleUri: MapboxStyles.DARK,
-          cameraOptions: CameraOptions(
-            center: _initialCenter,
-            zoom: _initialZoom,
+        // ── 1. Mapbox Map (fully expanded & symmetrical edge-to-edge) ──
+        Positioned.fill(
+          child: MapWidget(
+            key: const ValueKey('spideyMap'),
+            styleUri: MapboxStyles.DARK,
+            cameraOptions: CameraOptions(
+              center: _initialCenter,
+              zoom: _initialZoom,
+            ),
+            onMapCreated: _onMapCreated,
           ),
-          onMapCreated: _onMapCreated,
         ),
-        // ── Spider-Web Radar (bottom-right) ─────────────
+
+        // ── 2. Spider-Web Radar (bottom-right) ──────────────────────
         Positioned(
-          bottom: 16,
-          right: 12,
+          bottom: 14,
+          right: 14,
           child: Container(
             decoration: BoxDecoration(
-              color: AppColors.darkNavy.withOpacity(0.5),
+              color: const Color(0xDD090D1A),
               shape: BoxShape.circle,
               border: Border.all(
-                color: AppColors.neonBlue.withOpacity(0.5),
-                width: 1,
+                color: AppColors.spiderRed,
+                width: 2.2,
               ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black,
+                  offset: Offset(2, 3),
+                  blurRadius: 0,
+                ),
+              ],
             ),
             padding: const EdgeInsets.all(4),
-            child: const SpiderWebRadar(size: 110),
+            child: const SpiderWebRadar(size: 105),
           ),
-        ),
-        // ── Ruler ticks (left side) ─────────────────────
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          child: _VerticalRuler(),
         ),
       ],
     );
@@ -81,24 +142,42 @@ class _SpideyMapViewState extends ConsumerState<SpideyMapView> {
   Future<void> _onMapCreated(MapboxMap map) async {
     _mapboxMap = map;
 
-    // Apply dark navy style customisation
-    await map.style.setStyleImportConfigProperty(
-      'basemap', 'lightPreset', 'night',
-    );
+    // Apply dark navy night style customisation safely
+    try {
+      await map.style.setStyleImportConfigProperty(
+        'basemap',
+        'lightPreset',
+        'night',
+      );
+    } catch (_) {}
 
-    // Disable compass & attribution overlays for clean look
-    await map.compass.updateSettings(CompassSettings(enabled: false));
-    await map.scaleBar.updateSettings(ScaleBarSettings(enabled: false));
+    // Clean HUD: disable compass
+    try {
+      await map.compass.updateSettings(CompassSettings(enabled: false));
+    } catch (_) {}
 
-    // Create annotation manager for spot markers
-    _annotationManager = await map.annotations
-        .createPointAnnotationManager();
+    // Clean HUD: disable Mapbox logo watermark and attribution badge
+    try {
+      await map.logo.updateSettings(LogoSettings(enabled: false));
+    } catch (_) {}
+    try {
+      await map.attribution.updateSettings(AttributionSettings(enabled: false));
+    } catch (_) {}
 
-    _annotationManager!.addOnPointAnnotationClickListener(
-      _SpotAnnotationClickListener(
-        onTap: (annotationId) => _onMarkerTap(annotationId),
-      ),
-    );
+    // NOTE: Avoid map.scaleBar.updateSettings to prevent Android Pigeon
+    // RangeError (index 17) due to Maps SDK field mismatch.
+
+    // Create annotation manager for spot markers safely
+    try {
+      _annotationManager =
+          await map.annotations.createPointAnnotationManager();
+
+      _annotationManager!.tapEvents(
+        onTap: (annotation) => _onMarkerTap(annotation.id),
+      );
+    } catch (e) {
+      debugPrint('Error initializing PointAnnotationManager: $e');
+    }
   }
 
   Future<void> _syncMarkers(List<SpotModel> spots, String? myUid) async {
@@ -112,41 +191,45 @@ class _SpideyMapViewState extends ConsumerState<SpideyMapView> {
     for (final id in toRemove) {
       final ann = _annotations[id];
       if (ann != null) {
-        await _annotationManager!.delete(ann);
+        try {
+          await _annotationManager!.delete(ann);
+        } catch (_) {}
         _annotations.remove(id);
       }
     }
 
-    // Add new markers
+    // Add new markers with custom 2D comic Spider-Man components & nameplates
     final toAdd = spots.where((s) => !existingIds.contains(s.id));
     for (final spot in toAdd) {
-      final isOwn = spot.userId == myUid;
-      final bytes = await _buildMarkerImage(isOwn);
-      final ann = await _annotationManager!.create(
-        PointAnnotationOptions(
-          geometry: Point(
-            coordinates: Position(spot.longitude, spot.latitude),
-          ),
-          image: bytes,
-          imageHeightInPx: 60,
-          imageWidthInPx: 60,
-          textField: spot.nickname,
-          textSize: 8,
-          textColor: AppColors.textWhite.value,
-          textOffset: [0, 1.5],
-        ),
-      );
-      _annotations[spot.id] = ann;
-    }
-  }
+      try {
+        final isOwn = spot.userId == myUid;
+        // Deterministically derive a distinct multiverse Spidey variant from seed
+        final variantStyle = SpideyAvatarStyleExtension.fromSeed(
+          '${spot.nickname}_${spot.userId}_${spot.id}',
+        );
 
-  Future<Uint8List> _buildMarkerImage(bool isOwn) async {
-    // Load from assets
-    final assetPath = isOwn
-        ? 'assets/images/star_marker.png'
-        : 'assets/images/spider_marker.png';
-    final byteData = await rootBundle.load(assetPath);
-    return byteData.buffer.asUint8List();
+        // Generate crisp 2D comic marker PNG with custom avatar and comic nameplate
+        final markerBytes = await SpideyMarkerGenerator.generateMarkerBytes(
+          nickname: spot.nickname,
+          style: variantStyle,
+          isOwn: isOwn,
+        );
+
+        final ann = await _annotationManager!.create(
+          PointAnnotationOptions(
+            geometry: Point(
+              coordinates: Position(spot.longitude, spot.latitude),
+            ),
+            image: markerBytes,
+            iconSize: isOwn ? 1.05 : 0.95,
+            iconAnchor: IconAnchor.BOTTOM,
+          ),
+        );
+        _annotations[spot.id] = ann;
+      } catch (e) {
+        debugPrint('Safe marker creation caught: $e');
+      }
+    }
   }
 
   void _onMarkerTap(String annotationId) {
@@ -171,52 +254,4 @@ class _SpideyMapViewState extends ConsumerState<SpideyMapView> {
       );
     });
   }
-}
-
-// ── Annotation click listener ─────────────────────────────
-class _SpotAnnotationClickListener
-    extends OnPointAnnotationClickListener {
-  _SpotAnnotationClickListener({required this.onTap});
-  final void Function(String) onTap;
-
-  @override
-  bool onPointAnnotationClick(PointAnnotation annotation) {
-    onTap(annotation.id);
-    return true;
-  }
-}
-
-// ── Vertical ruler widget ─────────────────────────────────
-class _VerticalRuler extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 14,
-      child: CustomPaint(
-        painter: _VerticalRulerPainter(),
-      ),
-    );
-  }
-}
-
-class _VerticalRulerPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.neonBlue.withOpacity(0.5)
-      ..strokeWidth = 1;
-
-    for (double y = 0; y < size.height; y += 8) {
-      final isMajor = (y / 8).round() % 4 == 0;
-      final tickW = isMajor ? 10.0 : 5.0;
-      canvas.drawLine(
-        Offset(size.width - tickW, y),
-        Offset(size.width, y),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter _) => false;
 }
