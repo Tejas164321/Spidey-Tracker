@@ -26,9 +26,9 @@ class SplashBackground extends StatelessWidget {
                 child: Opacity(
                   opacity: 0.20, // Clearly and boldly visible watermark
                   child: Transform.translate(
-                    offset: const Offset(0, -20),
+                    offset: const Offset(0, -15),
                     child: Transform.scale(
-                      scale: 1.28,
+                      scale: 0.96,
                       child: Image.memory(
                         kSpiderWatermarkBytes,
                         fit: BoxFit.contain,
@@ -68,10 +68,6 @@ class _WebLine {
 class _SpiderWebMeshAndScanlinesPainter extends CustomPainter {
   const _SpiderWebMeshAndScanlinesPainter();
 
-  // Native viewBox dimensions from the provided SVG: 692 x 889
-  static const double _svgWidth = 692.0;
-  static const double _svgHeight = 889.0;
-
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -88,54 +84,79 @@ class _SpiderWebMeshAndScanlinesPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(w, y), scanlinePaint);
     }
 
-    // ── 2. Exact SVG Spider Web Mesh ──────────────────────────────────
-    canvas.save();
-    // Scale coordinates proportionally to cover the full viewport
-    final scaleX = w / _svgWidth;
-    final scaleY = h / _svgHeight;
-    canvas.scale(scaleX, scaleY);
+    // ── 2. Natural Environmental Spider Web Meshes ───────────────────
+    void drawWebMesh({
+      required double anchorX,
+      required double anchorY,
+      required double scale,
+      required double rayAlpha,
+      required double ringAlpha,
+    }) {
+      canvas.save();
+      canvas.translate(anchorX, anchorY);
+      canvas.scale(scale);
+      canvas.translate(-574.0, -314.5);
 
-    // Paints: luminous white stroke with subtle neon-cyan glow aura
-    final rayPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.22)
-      ..strokeWidth = 3.8
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
+      final rayPaint = Paint()
+        ..color = Colors.white.withValues(alpha: rayAlpha)
+        ..strokeWidth = 4.2
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
 
-    final rayGlow = Paint()
-      ..color = AppTheme.accentBlue.withValues(alpha: 0.16)
-      ..strokeWidth = 7.0
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
+      final rayGlow = Paint()
+        ..color = AppTheme.accentBlue.withValues(alpha: rayAlpha * 0.7)
+        ..strokeWidth = 7.5
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
 
-    final ringPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.20)
-      ..strokeWidth = 2.855
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
+      final ringPaint = Paint()
+        ..color = Colors.white.withValues(alpha: ringAlpha)
+        ..strokeWidth = 2.8
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
 
-    final ringGlow = Paint()
-      ..color = AppTheme.accentBlue.withValues(alpha: 0.12)
-      ..strokeWidth = 5.0
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
+      final ringGlow = Paint()
+        ..color = AppTheme.accentBlue.withValues(alpha: ringAlpha * 0.6)
+        ..strokeWidth = 5.0
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
 
-    // Draw all 60 exact segments from the user's web mesh SVG
-    for (final seg in _kWebMeshSegments) {
-      final p1 = Offset(seg.x1, seg.y1);
-      final p2 = Offset(seg.x2, seg.y2);
-      final isRay = seg.strokeWidth > 3.0;
+      for (final seg in _kWebMeshSegments) {
+        final p1 = Offset(seg.x1, seg.y1);
+        final p2 = Offset(seg.x2, seg.y2);
+        final isRay = seg.strokeWidth > 3.0;
 
-      if (isRay) {
-        canvas.drawLine(p1, p2, rayGlow);
-        canvas.drawLine(p1, p2, rayPaint);
-      } else {
-        canvas.drawLine(p1, p2, ringGlow);
-        canvas.drawLine(p1, p2, ringPaint);
+        if (isRay) {
+          canvas.drawLine(p1, p2, rayGlow);
+          canvas.drawLine(p1, p2, rayPaint);
+        } else {
+          canvas.drawLine(p1, p2, ringGlow);
+          canvas.drawLine(p1, p2, ringPaint);
+        }
       }
+
+      canvas.restore();
     }
 
-    canvas.restore();
+    // Top-right corner web (reduced size for a subtle, elegant look)
+    final trScale = (w * 0.30 / 520.0).clamp(0.18, 0.26);
+    drawWebMesh(
+      anchorX: w + 8.0,
+      anchorY: -8.0,
+      scale: trScale,
+      rayAlpha: 0.36,
+      ringAlpha: 0.28,
+    );
+
+    // Bottom-left edge-corner web (organic environmental spiderweb accent)
+    final blScale = (w * 0.26 / 520.0).clamp(0.15, 0.22);
+    drawWebMesh(
+      anchorX: -8.0,
+      anchorY: h + 8.0,
+      scale: blScale,
+      rayAlpha: 0.26,
+      ringAlpha: 0.20,
+    );
   }
 
   @override

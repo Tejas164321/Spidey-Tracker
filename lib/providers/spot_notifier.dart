@@ -41,12 +41,10 @@ class SpotNotifier extends StateNotifier<SpotState> {
 
   final Ref _ref;
 
-  /// Helper to get current authenticated user ID or sign in anonymously
+  /// Helper to get persistent device-specific unique identifier across all app reloads & restarts
   Future<String> _ensureUid() async {
-    final auth = _ref.read(authServiceProvider);
-    var user = auth.currentUser;
-    user ??= await auth.signInAnonymously();
-    return user?.uid ?? 'anon_${DateTime.now().millisecondsSinceEpoch}';
+    final profileService = _ref.read(spideyProfileServiceProvider);
+    return await profileService.getOrCreateDeviceId();
   }
 
   /// Interactive flow when GPS warning button is tapped.
@@ -71,26 +69,35 @@ class SpotNotifier extends StateNotifier<SpotState> {
       }
 
       final repo = _ref.read(spotRepositoryProvider);
+      final profileService = _ref.read(spideyProfileServiceProvider);
+      final savedSpotId = await profileService.getSavedSpotId();
       final now = DateTime.now();
       final expiresAt = now.add(kDefaultSpotLifetime);
+      final cleanName = nickname.trim().isEmpty ? 'Peter Parker (Earth-616)' : nickname.trim();
 
       SpotModel? existing = state.myActiveSpot;
       existing ??= await repo.getActiveSpotForUser(uid);
+      if (existing == null && savedSpotId != null) {
+        existing = await repo.getSpotById(savedSpotId);
+      }
 
       if (existing != null && existing.id.isNotEmpty) {
+        // Relocate existing spot, refresh 3-hour timer, and save ID
         await repo.updateSpotLocation(
           spotId: existing.id,
           latitude: pos.latitude,
           longitude: pos.longitude,
           expiresAt: expiresAt,
         );
+        await profileService.saveActiveSpotId(existing.id);
+        await repo.deleteOlderSpotsForNickname(cleanName, keepSpotId: existing.id);
 
         final updated = existing.copyWith(
           latitude: pos.latitude,
           longitude: pos.longitude,
           createdAt: now,
           expiresAt: expiresAt,
-          nickname: nickname.trim().isEmpty ? existing.nickname : nickname.trim(),
+          nickname: cleanName,
         );
 
         state = state.copyWith(
@@ -99,14 +106,14 @@ class SpotNotifier extends StateNotifier<SpotState> {
           isGpsNeeded: false,
         );
       } else {
+        // Clean any older spots for this user/alias and create single device spot
         await repo.deleteAllSpotsForUser(uid);
+        await repo.deleteOlderSpotsForNickname(cleanName);
 
         final newSpot = SpotModel(
           id: '',
           userId: uid,
-          nickname: nickname.trim().isEmpty
-              ? 'Peter Parker (Earth-616)'
-              : nickname.trim(),
+          nickname: cleanName,
           latitude: pos.latitude,
           longitude: pos.longitude,
           createdAt: now,
@@ -115,6 +122,8 @@ class SpotNotifier extends StateNotifier<SpotState> {
         );
 
         final spotId = await repo.createSpot(newSpot);
+        await profileService.saveActiveSpotId(spotId);
+
         state = state.copyWith(
           status: SpotStatus.success,
           myActiveSpot: newSpot.copyWith(id: spotId),
@@ -132,10 +141,14 @@ class SpotNotifier extends StateNotifier<SpotState> {
     }
   }
 
+  /// Explicitly clears the GPS warning badge/modal
+  void clearGpsNeeded() {
+    state = state.copyWith(isGpsNeeded: false, status: SpotStatus.idle);
+  }
+
   /// Called on app startup when GPS permission is granted/active.
-  /// Automatically acquires current GPS coordinates, marks the spot on the map,
-  /// and sets a 3-hour expiry. If the user already has an active spot, it updates
-  /// coordinates and resets the 3-hour timer while preserving any attached photo.
+  /// Automatically acquires current GPS coordinates, updates the device's spot on the map,
+  /// and refreshes the 3-hour expiry. Guarantees strictly 1 unique pin per device.
   Future<void> autoMarkInitialLocationOnAppOpen({
     required String nickname,
   }) async {
@@ -156,7 +169,16 @@ class SpotNotifier extends StateNotifier<SpotState> {
       }
 
       final repo = _ref.read(spotRepositoryProvider);
-      final existing = await repo.getActiveSpotForUser(uid);
+      final profileService = _ref.read(spideyProfileServiceProvider);
+      final savedSpotId = await profileService.getSavedSpotId();
+      final cleanName = nickname.trim().isEmpty ? 'Peter Parker (Earth-616)' : nickname.trim();
+
+      SpotModel? existing = state.myActiveSpot;
+      existing ??= await repo.getActiveSpotForUser(uid);
+      if (existing == null && savedSpotId != null) {
+        existing = await repo.getSpotById(savedSpotId);
+      }
+
       final now = DateTime.now();
       final expiresAt = now.add(kDefaultSpotLifetime); // Exactly 3 hours
 
@@ -168,13 +190,15 @@ class SpotNotifier extends StateNotifier<SpotState> {
           longitude: pos.longitude,
           expiresAt: expiresAt,
         );
+        await profileService.saveActiveSpotId(existing.id);
+        await repo.deleteOlderSpotsForNickname(cleanName, keepSpotId: existing.id);
 
         final updated = existing.copyWith(
           latitude: pos.latitude,
           longitude: pos.longitude,
           createdAt: now,
           expiresAt: expiresAt,
-          nickname: nickname.trim().isEmpty ? existing.nickname : nickname.trim(),
+          nickname: cleanName,
         );
 
         state = state.copyWith(
@@ -185,13 +209,12 @@ class SpotNotifier extends StateNotifier<SpotState> {
       } else {
         // Create fresh 3-hour spot at user's current GPS location
         await repo.deleteAllSpotsForUser(uid);
+        await repo.deleteOlderSpotsForNickname(cleanName);
 
         final newSpot = SpotModel(
           id: '',
           userId: uid,
-          nickname: nickname.trim().isEmpty
-              ? 'Peter Parker (Earth-616)'
-              : nickname.trim(),
+          nickname: cleanName,
           latitude: pos.latitude,
           longitude: pos.longitude,
           createdAt: now,
@@ -200,6 +223,8 @@ class SpotNotifier extends StateNotifier<SpotState> {
         );
 
         final spotId = await repo.createSpot(newSpot);
+        await profileService.saveActiveSpotId(spotId);
+
         state = state.copyWith(
           status: SpotStatus.success,
           myActiveSpot: newSpot.copyWith(id: spotId),
@@ -235,12 +260,18 @@ class SpotNotifier extends StateNotifier<SpotState> {
       }
 
       final repo = _ref.read(spotRepositoryProvider);
+      final profileService = _ref.read(spideyProfileServiceProvider);
+      final savedSpotId = await profileService.getSavedSpotId();
       final now = DateTime.now();
       final expiresAt = now.add(kDefaultSpotLifetime); // 3-hour vanish timer
+      final cleanName = nickname.trim().isEmpty ? 'Peter Parker (Earth-616)' : nickname.trim();
 
       // Check current in-memory spot or fetch from Firestore
       SpotModel? active = state.myActiveSpot;
       active ??= await repo.getActiveSpotForUser(uid);
+      if (active == null && savedSpotId != null) {
+        active = await repo.getSpotById(savedSpotId);
+      }
 
       if (active != null && active.id.isNotEmpty) {
         // Relocate existing spot, refresh 3-hour timer, preserve any image attached
@@ -250,13 +281,15 @@ class SpotNotifier extends StateNotifier<SpotState> {
           longitude: pos.longitude,
           expiresAt: expiresAt,
         );
+        await profileService.saveActiveSpotId(active.id);
+        await repo.deleteOlderSpotsForNickname(cleanName, keepSpotId: active.id);
 
         final updated = active.copyWith(
           latitude: pos.latitude,
           longitude: pos.longitude,
           createdAt: now,
           expiresAt: expiresAt,
-          nickname: nickname.trim().isEmpty ? active.nickname : nickname.trim(),
+          nickname: cleanName,
         );
 
         state = state.copyWith(
@@ -267,13 +300,12 @@ class SpotNotifier extends StateNotifier<SpotState> {
       } else {
         // Create new active spot (cleaning older spots so strictly 1 pin per user)
         await repo.deleteAllSpotsForUser(uid);
+        await repo.deleteOlderSpotsForNickname(cleanName);
 
         final newSpot = SpotModel(
           id: '',
           userId: uid,
-          nickname: nickname.trim().isEmpty
-              ? 'Peter Parker (Earth-616)'
-              : nickname.trim(),
+          nickname: cleanName,
           latitude: pos.latitude,
           longitude: pos.longitude,
           createdAt: now,
@@ -282,6 +314,8 @@ class SpotNotifier extends StateNotifier<SpotState> {
         );
 
         final spotId = await repo.createSpot(newSpot);
+        await profileService.saveActiveSpotId(spotId);
+
         state = state.copyWith(
           status: SpotStatus.success,
           myActiveSpot: newSpot.copyWith(id: spotId),

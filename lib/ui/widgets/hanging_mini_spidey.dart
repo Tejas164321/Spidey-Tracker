@@ -39,12 +39,11 @@ class _HangingMiniSpideyState extends State<HangingMiniSpidey>
 
   int _quoteIndex = 0;
   static const List<String> _spideyQuotes = [
-    'RADAR: 0.2 KM',
-    'HEY NEIGHBOR! 👋',
+    'HI FRIENDLY',
     'THWIP THWIP! 🤟',
-    'I GOT YOUR BACK!',
-    'GRID IS SECURE!',
-    'SPIDEY SENSE: 100%',
+    'RADAR: 0.2 KM 📍',
+    'I GOT YOUR BACK! 🕸️',
+    'SPIDEY SENSE: 100% ⚡',
   ];
 
   @override
@@ -229,18 +228,18 @@ class _HangingMiniSpideyState extends State<HangingMiniSpidey>
                     ),
                   ),
 
-                  // ── 3. Proximity Radar Telemetry Meter ──────────────────
+                  // ── 3. Proximity Radar Telemetry Meter / Speech Box ───
                   if (hudScale > 0.01)
                     Positioned(
                       top: spideyY + 54,
-                      left: 2,
+                      left: widget.anchorX - 44, // Perfectly centered with Spider-Man's head
                       child: Transform.scale(
                         scale: hudScale,
                         child: GestureDetector(
                           onTap: _onSpideyTapped,
                           child: Container(
-                            width: 90,
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                            width: 88,
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                             decoration: BoxDecoration(
                               color: const Color(0xFF0C101F),
                               borderRadius: BorderRadius.circular(3),
@@ -270,8 +269,8 @@ class _HangingMiniSpideyState extends State<HangingMiniSpidey>
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
                                         Container(
-                                          width: 4.5,
-                                          height: 4.5,
+                                          width: 4.0,
+                                          height: 4.0,
                                           decoration: const BoxDecoration(
                                             color: AppColors.spiderRed,
                                             shape: BoxShape.circle,
@@ -293,14 +292,14 @@ class _HangingMiniSpideyState extends State<HangingMiniSpidey>
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 2),
+                                    const SizedBox(height: 2.5),
                                     Text(
-                                      'SPIDER-RADAR MESH',
+                                      'NEIGHBORHOOD',
                                       style: GoogleFonts.pressStart2p(
-                                        fontSize: 3.6,
-                                        color: AppColors.spiderRed,
+                                        fontSize: 3.8,
+                                        color: AppColors.neonBlue,
                                         fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.4,
+                                        letterSpacing: 0.6,
                                       ),
                                     ),
                                   ],

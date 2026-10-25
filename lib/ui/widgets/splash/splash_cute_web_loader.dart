@@ -1,4 +1,4 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
@@ -155,8 +155,7 @@ class _MinimalCuteWebLoaderPainter extends CustomPainter {
           if (segIdx > currentSegIndex) continue;
 
           final theta1 = (spoke * 2.0 * math.pi / numSpokes) - (math.pi / 2.0);
-          final nextSpoke = (spoke + 1) % numSpokes;
-          final theta2 = (nextSpoke * 2.0 * math.pi / numSpokes) - (math.pi / 2.0);
+          final theta2 = ((spoke + 1) * 2.0 * math.pi / numSpokes) - (math.pi / 2.0);
 
           final p1 = Offset(cx + r * math.cos(theta1), cy + r * math.sin(theta1));
           final p2 = Offset(cx + r * math.cos(theta2), cy + r * math.sin(theta2));

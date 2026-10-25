@@ -38,6 +38,10 @@ class LocationService {
     }
   }
 
+  /// Stream of location service enabled/disabled events
+  Stream<ServiceStatus> get serviceStatusStream =>
+      Geolocator.getServiceStatusStream();
+
   /// Quick check if GPS service is enabled and permission is granted.
   Future<bool> isGpsReady() async {
     try {
@@ -59,9 +63,12 @@ class LocationService {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         await Geolocator.openLocationSettings();
-        // Give time for user to toggle
-        await Future.delayed(const Duration(milliseconds: 800));
-        serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        // Give time for user to toggle and poll up to 8 seconds
+        for (int i = 0; i < 16; i++) {
+          await Future.delayed(const Duration(milliseconds: 500));
+          serviceEnabled = await Geolocator.isLocationServiceEnabled();
+          if (serviceEnabled) break;
+        }
         if (!serviceEnabled) return null;
       }
 

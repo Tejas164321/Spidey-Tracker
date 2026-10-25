@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../../providers/app_providers.dart';
@@ -25,21 +27,85 @@ class MapScreen extends ConsumerStatefulWidget {
   ConsumerState<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends ConsumerState<MapScreen> {
+class _MapScreenState extends ConsumerState<MapScreen>
+    with WidgetsBindingObserver {
   bool _isHangingSpidey = false;
   bool _dismissedGpsWarning = false;
+  bool _hasAutoDroppedSpidey = false;
+  StreamSubscription<ServiceStatus>? _gpsStatusSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Lock to portrait
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     // Full-screen immersive
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
+    // Listen to GPS hardware toggle events (e.g. user toggles GPS from notification bar or settings)
+    _gpsStatusSub = ref
+        .read(locationServiceProvider)
+        .serviceStatusStream
+        .listen((status) {
+      if (status == ServiceStatus.enabled) {
+        _onGpsBecameActive();
+      }
+    });
+
     // Check Spidey Multiverse Identity after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAndInitIdentity();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _gpsStatusSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkGpsAndAutoResolve();
+    }
+  }
+
+  Future<void> _checkGpsAndAutoResolve() async {
+    final locationSvc = ref.read(locationServiceProvider);
+    final isReady = await locationSvc.isGpsReady();
+    if (isReady && mounted) {
+      _onGpsBecameActive();
+    }
+  }
+
+  Future<void> _onGpsBecameActive() async {
+    if (!mounted) return;
+    // 1. Immediately close GPS warning card
+    setState(() => _dismissedGpsWarning = true);
+    ref.read(spotNotifierProvider.notifier).clearGpsNeeded();
+
+    // 2. Lock current coordinates
+    final alias = ref.read(userSpideyNameProvider);
+    await ref
+        .read(spotNotifierProvider.notifier)
+        .autoMarkInitialLocationOnAppOpen(nickname: alias);
+
+    // 3. Drop hanging mini Spider-Man after a short delay (2.5 seconds)
+    _triggerSpideyDrop(delayMs: 2500);
+  }
+
+  void _triggerSpideyDrop({int delayMs = 1200}) {
+    if (_hasAutoDroppedSpidey) return;
+    _hasAutoDroppedSpidey = true;
+    Future.delayed(Duration(milliseconds: delayMs), () {
+      if (mounted && !_isHangingSpidey) {
+        setState(() {
+          _isHangingSpidey = true;
+        });
+      }
     });
   }
 
@@ -68,6 +134,14 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
     // Auto-mark current location on app open as soon as GPS is ready (valid for 3 hours)
     await _autoMarkCurrentLocation(alias);
+
+    // If GPS is already ready and no GPS card is shown, schedule drop
+    if (mounted) {
+      final spotState = ref.read(spotNotifierProvider);
+      if (!spotState.isGpsNeeded) {
+        _triggerSpideyDrop(delayMs: 1800);
+      }
+    }
   }
 
   Future<void> _autoMarkCurrentLocation(String name) async {
@@ -255,8 +329,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final spideyName = ref.watch(userSpideyNameProvider);
     final spotState = ref.watch(spotNotifierProvider);
 
-    // Listen to spot status changes for user feedback
+    // Listen to spot status changes for user feedback & GPS activation
     ref.listen(spotNotifierProvider, (prev, next) {
+      // Trigger hanging Spider-Man drop once GPS becomes active and user is on screen
+      if (!_hasAutoDroppedSpidey &&
+          !next.isGpsNeeded &&
+          (next.myActiveSpot != null || next.status == SpotStatus.success)) {
+        _triggerSpideyDrop(delayMs: 1400);
+      }
+
       if (prev?.status != SpotStatus.success &&
           next.status == SpotStatus.success) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -368,12 +449,26 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     child: GpsNeededCard(
                       isLoading: spotState.status == SpotStatus.loading,
                       onActivate: () async {
-                        await ref
+                        final success = await ref
                             .read(spotNotifierProvider.notifier)
                             .activateGpsAndMarkSpot(nickname: spideyName);
+                        if (mounted) {
+                          if (success) {
+                            setState(() => _dismissedGpsWarning = true);
+                            _triggerSpideyDrop(delayMs: 2500);
+                          } else {
+                            final isReady = await ref
+                                .read(locationServiceProvider)
+                                .isGpsReady();
+                            if (isReady) {
+                              _onGpsBecameActive();
+                            }
+                          }
+                        }
                       },
                       onDismiss: () {
                         setState(() => _dismissedGpsWarning = true);
+                        _triggerSpideyDrop(delayMs: 2000);
                       },
                     ),
                   ),

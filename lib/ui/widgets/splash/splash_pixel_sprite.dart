@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 /// Accurate 17x27 upside-down hanging Spider-Man pixel-art character
 /// with smooth, expressive eye-blinking animation.
@@ -94,6 +94,9 @@ class _PixelSpiderSpritePainter extends CustomPainter {
 
     drawList(_blueRects, _pBlue);
     drawList(_redRects, _pRed);
+    // Solid red mask background underneath eye sockets so blinking never exposes
+    // a transparent hole showing the splash background through Spider-Man's head!
+    drawList(_eyeRects, _pRed);
     drawList(_blackRects, _pBlack);
     drawList(_topWebRects, _pWhite);
 

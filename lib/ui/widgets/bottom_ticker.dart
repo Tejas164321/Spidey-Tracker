@@ -60,6 +60,7 @@ class _BottomTickerState extends ConsumerState<BottomTicker>
 
     return Container(
       height: 52,
+      clipBehavior: Clip.none,
       decoration: BoxDecoration(
         color: AppColors.darkNavy,
         border: Border.symmetric(
@@ -69,88 +70,46 @@ class _BottomTickerState extends ConsumerState<BottomTicker>
           ),
         ),
       ),
-      child: Row(
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.centerLeft,
         children: [
-          // ── Left: Cyber Spidey Operative Badge ───────────
-          Container(
-            width: 62,
-            height: double.infinity,
-            decoration: BoxDecoration(
-              color: AppColors.deepBlue,
-              border: Border(
-                right: BorderSide(
-                  color: AppColors.neonBlue.withValues(alpha: 0.4),
-                  width: 1.5,
-                ),
-              ),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 12),
-                  child: Text('🕷️', style: TextStyle(fontSize: 20)),
-                ),
-                // Mini LIVE status pill
-                Positioned(
-                  bottom: 3,
-                  child: AnimatedBuilder(
-                    animation: _pulseCtrl,
-                    builder: (_, __) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: AppColors.spiderRed.withValues(
-                            alpha: 0.7 + 0.3 * _pulseCtrl.value,
-                          ),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+          // ── 1. Main Row: Full Scrolling Telemetry + Bugle Snap Trigger ──
+          Row(
+            children: [
+              // Scrolling Telemetry across the entire bar (text scrolls behind the 3D Spider-Man)
+              Expanded(
+                child: Container(
+                  height: double.infinity,
+                  color: AppColors.deepBlue.withValues(alpha: 0.4),
+                  child: ClipRect(
+                    child: SlideTransition(
+                      position: _offset,
+                      child: Center(
                         child: Text(
-                          'LIVE',
+                          _tickerMessage * 2,
                           style: GoogleFonts.pressStart2p(
-                            fontSize: 4.5,
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 7.5,
+                            color: AppColors.textWhite,
+                            letterSpacing: 0.8,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.visible,
+                          softWrap: false,
                         ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // ── Center: Meaningful Informative Scrolling Telemetry ─
-          Expanded(
-            child: Container(
-              color: AppColors.deepBlue.withValues(alpha: 0.4),
-              child: ClipRect(
-                child: SlideTransition(
-                  position: _offset,
-                  child: Center(
-                    child: Text(
-                      _tickerMessage * 2,
-                      style: GoogleFonts.pressStart2p(
-                        fontSize: 7.5,
-                        color: AppColors.textWhite,
-                        letterSpacing: 0.8,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.visible,
-                      softWrap: false,
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
 
-          // ── Right: Daily Bugle Scoop Snapshot Trigger ──────
-          _ComicBugleSnapTrigger(
-            isLoading: isLoading,
-            pulseValue: _pulseCtrl,
-            onTap: widget.onBugleSnap,
+              // ── Right: Daily Bugle Scoop Snapshot Trigger ──────
+              _ComicBugleSnapTrigger(
+                isLoading: isLoading,
+                pulseValue: _pulseCtrl,
+                onTap: widget.onBugleSnap,
+              ),
+            ],
           ),
         ],
       ),

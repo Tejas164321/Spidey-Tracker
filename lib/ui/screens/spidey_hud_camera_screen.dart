@@ -1790,7 +1790,7 @@ class _SpideyPovHandAndWebOverlayPainter extends CustomPainter {
       }
     }
 
-    // ── 2. Expanding Intricate Center Spider-Web Mesh (0.25 to 1.0) ─
+    // ── 2. Expanding Authentic Spider-Web Mesh (0.25 to 1.0) ─
     if (webProgress > 0.25) {
       final netT = ((webProgress - 0.25) / 0.50).clamp(0.0, 1.0);
       final netRadius = Curves.easeOutBack.transform(netT) * (w * 0.44);
@@ -1800,78 +1800,123 @@ class _SpideyPovHandAndWebOverlayPainter extends CustomPainter {
       final springVibe = sin(dampT * 10 * pi) * exp(-dampT * 4) * 4.0;
       final finalRadius = (netRadius + springVibe).clamp(0.0, w * 0.5);
 
-      const numSpokes = 16;
-      const numTiers = 6;
+      if (finalRadius > 2.0) {
+        // Authentic 8-Spoke spider web mesh matching the dashboard web radar!
+        const numSpokes = 8;
+        const numTiers = 4;
 
-      final netSpokePaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.92)
-        ..strokeWidth = 1.8
-        ..strokeCap = StrokeCap.round;
+        final netSpokePaint = Paint()
+          ..color = Colors.white.withValues(alpha: 0.88)
+          ..strokeWidth = 1.25
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
 
-      final netGlowPaint = Paint()
-        ..color = AppColors.neonBlue.withValues(alpha: 0.50)
-        ..strokeWidth = 4.0
-        ..style = PaintingStyle.stroke;
+        final netGlowPaint = Paint()
+          ..color = AppColors.neonBlue.withValues(alpha: 0.45)
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
 
-      final nodePaint = Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.fill;
+        final outerRimPaint = Paint()
+          ..color = AppColors.neonBlue.withValues(alpha: 0.80)
+          ..strokeWidth = 1.5
+          ..style = PaintingStyle.stroke;
 
-      // 1. Draw 16 Radial Structural Spokes
-      for (int i = 0; i < numSpokes; i++) {
-        final angle = (i * 2 * pi / numSpokes) - (pi / 2);
-        final spokeEnd = Offset(
-          target.dx + cos(angle) * finalRadius,
-          target.dy + sin(angle) * finalRadius,
-        );
-        canvas.drawLine(target, spokeEnd, netGlowPaint);
-        canvas.drawLine(target, spokeEnd, netSpokePaint);
+        final webRingPaint = Paint()
+          ..color = Colors.white.withValues(alpha: 0.70)
+          ..strokeWidth = 1.05
+          ..style = PaintingStyle.stroke;
 
-        // Anchor splats at the outer perimeter
-        canvas.drawCircle(spokeEnd, 3.2, Paint()..color = Colors.white.withValues(alpha: 0.9));
-        canvas.drawCircle(
-          Offset(spokeEnd.dx + cos(angle + 0.4) * 4, spokeEnd.dy + sin(angle + 0.4) * 4),
-          1.8,
-          Paint()..color = Colors.white.withValues(alpha: 0.8),
-        );
-      }
+        final nodePaint = Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.fill;
 
-      // 2. Draw 6 Concentric Sagging Web Rings (Catenary Curves)
-      for (int tier = 1; tier <= numTiers; tier++) {
-        final r = finalRadius * (tier / numTiers);
-        final ringPath = Path();
-
+        // 1. Draw 8 Structural Spokes with gentle natural organic curves (not stiff lines)
         for (int i = 0; i < numSpokes; i++) {
-          final theta1 = (i * 2 * pi / numSpokes) - (pi / 2);
-          final theta2 = (((i + 1) % numSpokes) * 2 * pi / numSpokes) - (pi / 2);
+          final angle = (i * 2 * pi / numSpokes) - (pi / 2);
+          final spokeEnd = Offset(
+            target.dx + cos(angle) * finalRadius,
+            target.dy + sin(angle) * finalRadius,
+          );
 
-          final p1 = Offset(target.dx + cos(theta1) * r, target.dy + sin(theta1) * r);
-          final p2 = Offset(target.dx + cos(theta2) * r, target.dy + sin(theta2) * r);
+          // Subtle organic curve: real spider silk flexes naturally under tension
+          final midDist = finalRadius * 0.50;
+          final curveAngle = angle + 0.06 * ((i % 2 == 0) ? 1.0 : -0.7);
+          final ctrlSpoke = Offset(
+            target.dx + cos(curveAngle) * midDist,
+            target.dy + sin(curveAngle) * midDist,
+          );
 
-          final midTheta = theta1 + (2 * pi / numSpokes) / 2;
-          final sagR = r * 0.83; // 17% inward sagging curve
-          final ctrl = Offset(target.dx + cos(midTheta) * sagR, target.dy + sin(midTheta) * sagR);
+          final spokePath = Path()
+            ..moveTo(target.dx, target.dy)
+            ..quadraticBezierTo(ctrlSpoke.dx, ctrlSpoke.dy, spokeEnd.dx, spokeEnd.dy);
 
-          if (i == 0) {
-            ringPath.moveTo(p1.dx, p1.dy);
-          }
-          ringPath.quadraticBezierTo(ctrl.dx, ctrl.dy, p2.dx, p2.dy);
+          canvas.drawPath(spokePath, netGlowPaint);
+          canvas.drawPath(spokePath, netSpokePaint);
 
-          // Silk intersection node bead
-          canvas.drawCircle(p1, 2.2, nodePaint);
+          // Outer perimeter anchor splat pins
+          canvas.drawCircle(spokeEnd, 2.5, nodePaint);
+          canvas.drawCircle(
+            spokeEnd,
+            4.2,
+            Paint()
+              ..color = AppColors.neonBlue.withValues(alpha: 0.4)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.0,
+          );
+
+          // Micro anchor fork strands sticking out to anchor onto the screen/world
+          final forkL = Offset(spokeEnd.dx + cos(angle - 0.35) * 6.0, spokeEnd.dy + sin(angle - 0.35) * 6.0);
+          final forkR = Offset(spokeEnd.dx + cos(angle + 0.35) * 6.0, spokeEnd.dy + sin(angle + 0.35) * 6.0);
+          final anchorPaint = Paint()
+            ..color = Colors.white.withValues(alpha: 0.65)
+            ..strokeWidth = 1.0;
+          canvas.drawLine(spokeEnd, forkL, anchorPaint);
+          canvas.drawLine(spokeEnd, forkR, anchorPaint);
         }
-        ringPath.close();
 
-        canvas.drawPath(ringPath, netGlowPaint);
-        canvas.drawPath(ringPath, netSpokePaint);
-      }
+        // 2. Concentric Sagging Catenary Web Rings (matching dashboard top-right web radar)
+        for (int tier = 1; tier <= numTiers; tier++) {
+          final isOuter = tier == numTiers;
+          final r = finalRadius * (tier / numTiers);
+          final ringPath = Path();
 
-      // 3. Impact Web Droplets / Silk Splats
-      for (int i = 0; i < 10; i++) {
-        final pAngle = (i * 2 * pi / 10) + (webProgress * 3.5);
-        final pDist = finalRadius * (0.85 + (i % 3) * 0.15);
-        final pOffset = Offset(target.dx + cos(pAngle) * pDist, target.dy + sin(pAngle) * pDist);
-        canvas.drawCircle(pOffset, 2.2 * (1.0 - netT * 0.3), Paint()..color = Colors.white);
+          for (int j = 0; j <= numSpokes; j++) {
+            final angle = (j * 2 * pi / numSpokes) - (pi / 2);
+            final px = target.dx + cos(angle) * r;
+            final py = target.dy + sin(angle) * r;
+
+            if (j == 0) {
+              ringPath.moveTo(px, py);
+            } else {
+              final prevAngle = ((j - 1) * 2 * pi / numSpokes) - (pi / 2);
+              final midAngle = (prevAngle + angle) / 2;
+              // Authentic catenary inward curve sag (0.91)
+              final sagR = r * 0.91;
+              final ctrlX = target.dx + sagR * cos(midAngle);
+              final ctrlY = target.dy + sagR * sin(midAngle);
+              ringPath.quadraticBezierTo(ctrlX, ctrlY, px, py);
+            }
+
+            // Silk intersection knot (small and clean, avoiding any solid white clutter)
+            if (finalRadius > 20.0 && j < numSpokes) {
+              canvas.drawCircle(Offset(px, py), 1.5, nodePaint);
+            }
+          }
+          ringPath.close();
+
+          if (isOuter) {
+            canvas.drawPath(ringPath, outerRimPaint);
+            canvas.drawPath(ringPath, netSpokePaint);
+          } else {
+            canvas.drawPath(ringPath, netGlowPaint);
+            canvas.drawPath(ringPath, webRingPaint);
+          }
+        }
+
+        // 3. Central Web Spinneret Core Node
+        canvas.drawCircle(target, 3.2, nodePaint);
+        canvas.drawCircle(target, 1.8, Paint()..color = AppColors.neonBlue);
       }
     }
 

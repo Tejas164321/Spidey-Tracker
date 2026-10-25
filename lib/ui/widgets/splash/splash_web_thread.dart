@@ -1,4 +1,4 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 
@@ -134,6 +134,79 @@ class _DetailedWebThreadPainter extends CustomPainter {
     final botX = cx + waveOffset(botY);
     canvas.drawCircle(Offset(botX, botY), 3.0, dropletAura);
     canvas.drawCircle(Offset(botX, botY), 2.0, dropletPaint);
+
+    // ── Ceiling Web Splat Anchor (Web shot onto ceiling where rope adheres) ──
+    final anchorX = cx + waveOffset(0);
+    const anchorY = 0.0;
+
+    final splatGlow = Paint()
+      ..color = AppTheme.accentBlue.withValues(alpha: 0.35)
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final splatSilk = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final splatThinSilk = Paint()
+      ..color = const Color(0xD0E1F5FE)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    // Radial web splat fibers shooting outward from ceiling anchor point
+    const splatSpokes = [
+      Offset(-34, 0),
+      Offset(-26, 3),
+      Offset(-18, 7),
+      Offset(-9, 10),
+      Offset(0, 11),
+      Offset(9, 10),
+      Offset(18, 7),
+      Offset(26, 3),
+      Offset(34, 0),
+    ];
+
+    for (final spoke in splatSpokes) {
+      final target = Offset(anchorX + spoke.dx, anchorY + spoke.dy);
+      canvas.drawLine(Offset(anchorX, anchorY), target, splatGlow);
+      canvas.drawLine(Offset(anchorX, anchorY), target, splatSilk);
+    }
+
+    // Interconnecting web arcs (mini web weave on ceiling)
+    void drawWebArc(double radiusFraction) {
+      final arcPath = Path();
+      for (int i = 0; i < splatSpokes.length; i++) {
+        final pt = Offset(
+          anchorX + splatSpokes[i].dx * radiusFraction,
+          anchorY + splatSpokes[i].dy * radiusFraction,
+        );
+        if (i == 0) {
+          arcPath.moveTo(pt.dx, pt.dy);
+        } else {
+          final prevPt = Offset(
+            anchorX + splatSpokes[i - 1].dx * radiusFraction,
+            anchorY + splatSpokes[i - 1].dy * radiusFraction,
+          );
+          final midX = (prevPt.dx + pt.dx) / 2;
+          final midY = (prevPt.dy + pt.dy) / 2 + 1.2;
+          arcPath.quadraticBezierTo(midX, midY, pt.dx, pt.dy);
+        }
+      }
+      canvas.drawPath(arcPath, splatGlow);
+      canvas.drawPath(arcPath, splatThinSilk);
+    }
+
+    drawWebArc(0.45);
+    drawWebArc(0.85);
+
+    // Core adhesive silk knot at ceiling attachment point
+    canvas.drawCircle(Offset(anchorX, anchorY), 5.5, dropletAura);
+    canvas.drawCircle(Offset(anchorX, anchorY), 3.2, dropletPaint);
+    canvas.drawCircle(Offset(anchorX - 0.8, anchorY + 0.6), 1.1, dropletSpecular);
   }
 
   @override

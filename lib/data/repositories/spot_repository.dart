@@ -32,16 +32,29 @@ class SpotRepository {
               .where((s) => !s.isExpired)
               .toList();
 
-          // Strictly enforce: ONE PIN PER USER / PHONE AT ALL TIMES
-          // If a user has multiple active spots, keep strictly the newest one.
-          final Map<String, SpotModel> userLatest = {};
+          // Strictly enforce: ONE PIN PER USER / DEVICE AT ALL TIMES
+          // If duplicate pins exist (e.g. from previous reloads before persistent device IDs),
+          // keep strictly the freshest newest spot for each hero/device!
+          final Map<String, SpotModel> activeHeroes = {};
           for (final spot in list) {
-            final existing = userLatest[spot.userId];
+            final primaryKey = spot.userId;
+            final aliasKey = spot.nickname.trim();
+            final existingByUid = activeHeroes[primaryKey];
+            final existingByAlias = aliasKey.isNotEmpty ? activeHeroes[aliasKey] : null;
+
+            final existing = existingByUid ?? existingByAlias;
             if (existing == null || spot.createdAt.isAfter(existing.createdAt)) {
-              userLatest[spot.userId] = spot;
+              if (existing != null) {
+                activeHeroes.remove(existing.userId);
+                activeHeroes.remove(existing.nickname.trim());
+              }
+              activeHeroes[primaryKey] = spot;
+              if (aliasKey.isNotEmpty) {
+                activeHeroes[aliasKey] = spot;
+              }
             }
           }
-          final uniqueList = userLatest.values.toList();
+          final uniqueList = activeHeroes.values.toSet().toList();
 
           // Future radius filter hook (currently global if radiusKm is null)
           if (radiusKm != null && userLat != null && userLng != null) {
@@ -151,6 +164,39 @@ class SpotRepository {
     } catch (e) {
       _log.w('getActiveSpotForUser error: $e');
       return null;
+    }
+  }
+
+  // ── Retrieve a specific spot by ID ──────────────────────
+  Future<SpotModel?> getSpotById(String spotId) async {
+    try {
+      final doc = await _collection.doc(spotId).get();
+      if (!doc.exists) return null;
+      return SpotModel.fromFirestore(doc);
+    } catch (e) {
+      _log.w('getSpotById error: $e');
+      return null;
+    }
+  }
+
+  // ── Delete older redundant spots with same nickname ───────
+  Future<void> deleteOlderSpotsForNickname(
+    String nickname, {
+    String? keepSpotId,
+  }) async {
+    final trimmed = nickname.trim();
+    if (trimmed.isEmpty) return;
+    try {
+      final query = await _collection
+          .where('nickname', isEqualTo: trimmed)
+          .get();
+      for (final doc in query.docs) {
+        if (keepSpotId != null && doc.id == keepSpotId) continue;
+        await doc.reference.delete();
+      }
+      _log.i('Purged older duplicate spots for alias: $trimmed');
+    } catch (e) {
+      _log.w('deleteOlderSpotsForNickname error: $e');
     }
   }
 
