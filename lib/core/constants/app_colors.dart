@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 /// Central colour palette for Spidey Tracker.
 /// All colours are derived from the reference UI image.
 abstract class AppColors {
+  // ── Spider-Man Pixel Theme Tokens ─────────────────────────
+  static const Color primaryRed       = Color(0xFFEB0000);
+  static const Color accentBlue       = Color(0xFF0069CD);
+  static const Color backgroundTop    = Color(0xFF061D47);
+  static const Color backgroundBottom = Color(0xFF1345A4);
+  static const Color textLight        = Color(0xFFFFFFFF);
+  static const Color blackOutline     = Color(0xFF000000);
+
   // ── Background ─────────────────────────────────────────────
   static const Color darkNavy = Color(0xFF070E1C);
   static const Color deepBlue = Color(0xFF0A1628);
