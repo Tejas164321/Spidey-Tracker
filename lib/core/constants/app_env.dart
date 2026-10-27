@@ -3,8 +3,18 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 /// Typed, null-safe access to every .env variable.
 abstract class AppEnv {
   // ── Mapbox ────────────────────────────────────────────────
-  static String get mapboxPublicToken =>
-      dotenv.env['MAPBOX_PUBLIC_TOKEN'] ?? '';
+  static const String _defaultMapboxToken =
+      'pk.eyJ1IjoidGVqYXMxNjQzMjEiLCJhIjoiY211aTdrZnBwMGYxYjJ4cXQwYmY4d3d6NyJ9.piHFwuuAXDoF4PE-p46SgA';
+
+  static String get mapboxPublicToken {
+    final token = dotenv.env['MAPBOX_PUBLIC_TOKEN']?.trim() ?? '';
+    if (token.isEmpty ||
+        token == 'your_mapbox_public_token_here' ||
+        token.startsWith('your_')) {
+      return _defaultMapboxToken;
+    }
+    return token;
+  }
 
   // ── Firebase (Auth + Firestore) ───────────────────────────
   static String get firebaseApiKey =>

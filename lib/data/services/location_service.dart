@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
 import 'package:logger/logger.dart';
 
@@ -38,9 +39,17 @@ class LocationService {
     }
   }
 
-  /// Stream of location service enabled/disabled events
-  Stream<ServiceStatus> get serviceStatusStream =>
-      Geolocator.getServiceStatusStream();
+  /// Stream of location service enabled/disabled events (unsupported on Web)
+  Stream<ServiceStatus> get serviceStatusStream {
+    if (kIsWeb) {
+      return const Stream<ServiceStatus>.empty();
+    }
+    try {
+      return Geolocator.getServiceStatusStream();
+    } catch (_) {
+      return const Stream<ServiceStatus>.empty();
+    }
+  }
 
   /// Quick check if GPS service is enabled and permission is granted.
   Future<bool> isGpsReady() async {

@@ -5,11 +5,14 @@
 
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'core/constants/app_env.dart';
 
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
+    if (kIsWeb) {
+      return web;
+    }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
@@ -17,6 +20,15 @@ class DefaultFirebaseOptions {
         return android;
     }
   }
+
+  static FirebaseOptions get web => FirebaseOptions(
+        apiKey: AppEnv.firebaseApiKey,
+        appId: AppEnv.firebaseAppId,
+        messagingSenderId: AppEnv.firebaseMessagingSenderId,
+        projectId: AppEnv.firebaseProjectId,
+        authDomain: '${AppEnv.firebaseProjectId}.firebaseapp.com',
+        storageBucket: AppEnv.firebaseStorageBucket,
+      );
 
   static FirebaseOptions get android => FirebaseOptions(
         apiKey: AppEnv.firebaseApiKey,

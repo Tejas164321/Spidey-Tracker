@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,17 +13,29 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Load .env
-  await dotenv.load(fileName: '.env');
-
-  // Set Mapbox access token
-  if (AppEnv.mapboxPublicToken.isNotEmpty) {
-    MapboxOptions.setAccessToken(AppEnv.mapboxPublicToken);
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (e) {
+    debugPrint('dotenv error: $e');
   }
 
-  // Init Firebase
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  // Set Mapbox access token (native Android/iOS only, not supported on web)
+  if (!kIsWeb && AppEnv.mapboxPublicToken.isNotEmpty) {
+    try {
+      MapboxOptions.setAccessToken(AppEnv.mapboxPublicToken);
+    } catch (e) {
+      debugPrint('MapboxOptions error: $e');
+    }
+  }
+
+  // Init Firebase safely
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    debugPrint('Firebase.initializeApp warning: $e');
+  }
 
   runApp(const ProviderScope(child: SpideyTrackerApp()));
 }

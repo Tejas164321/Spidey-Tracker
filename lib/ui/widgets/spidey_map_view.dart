@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' hide Size;
@@ -8,6 +9,7 @@ import '../../providers/spot_notifier.dart';
 import '../widgets/spidey_avatar_badge.dart';
 import '../widgets/spider_web_radar.dart';
 import '../widgets/spot_detail_sheet.dart';
+import 'web_spidey_map_view.dart';
 
 /// Mapbox map widget with custom dark-navy style, Spidey spot markers,
 /// clean HUD without badges, and interactive spider-web radar.
@@ -31,11 +33,30 @@ class _SpideyMapViewState extends ConsumerState<SpideyMapView> {
     final spotsAsync = ref.watch(activeSpotsProvider);
     final myUid = ref.watch(authServiceProvider).uid;
 
-    // Smoothly fly camera to user's updated spot when deployed
+    if (kIsWeb) {
+      final spots = spotsAsync.valueOrNull ?? [];
+      return WebSpideyMapView(
+        spots: spots,
+        myUid: myUid,
+        onSpotTap: (spot) {
+          SpotDetailSheet.show(
+            context,
+            spot,
+            spot.userId == myUid,
+            onDelete: () =>
+                ref.read(spotNotifierProvider.notifier).deleteMySpot(),
+          );
+        },
+      );
+    }
+
+    // Smoothly fly camera to user's updated spot when deployed or updated
     ref.listen(spotNotifierProvider, (prev, next) {
       final mySpot = next.myActiveSpot;
       if (mySpot != null &&
-          prev?.myActiveSpot?.id != mySpot.id &&
+          (prev?.myActiveSpot?.id != mySpot.id ||
+           prev?.myActiveSpot?.latitude != mySpot.latitude ||
+           prev?.myActiveSpot?.longitude != mySpot.longitude) &&
           _mapboxMap != null) {
         try {
           _mapboxMap?.flyTo(
@@ -179,8 +200,44 @@ class _SpideyMapViewState extends ConsumerState<SpideyMapView> {
       _annotationManager!.tapEvents(
         onTap: (annotation) => _onMarkerTap(annotation.id),
       );
+
+      // Immediately sync any existing spots that were fetched while map was initializing
+      final spots = ref.read(activeSpotsProvider).valueOrNull ?? [];
+      if (spots.isNotEmpty) {
+        _syncMarkers(spots, ref.read(authServiceProvider).uid);
+      }
     } catch (e) {
       debugPrint('Error initializing PointAnnotationManager: $e');
+    }
+
+    // Immediately focus camera on active spot or current GPS location
+    try {
+      final activeSpot = ref.read(spotNotifierProvider).myActiveSpot;
+      if (activeSpot != null) {
+        await map.setCamera(
+          CameraOptions(
+            center: Point(
+              coordinates: Position(activeSpot.longitude, activeSpot.latitude),
+            ),
+            zoom: 13.0,
+          ),
+        );
+      } else {
+        final pos = await ref.read(locationServiceProvider).getCurrentLocation();
+        if (pos != null && mounted) {
+          await map.flyTo(
+            CameraOptions(
+              center: Point(
+                coordinates: Position(pos.longitude, pos.latitude),
+              ),
+              zoom: 13.0,
+            ),
+            MapAnimationOptions(duration: 800),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Initial camera focus error: $e');
     }
   }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,15 +44,17 @@ class _MapScreenState extends ConsumerState<MapScreen>
     // Full-screen immersive
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-    // Listen to GPS hardware toggle events (e.g. user toggles GPS from notification bar or settings)
-    _gpsStatusSub = ref
-        .read(locationServiceProvider)
-        .serviceStatusStream
-        .listen((status) {
-      if (status == ServiceStatus.enabled) {
-        _onGpsBecameActive();
-      }
-    });
+    // Listen to GPS hardware toggle events (native only, unsupported on Web)
+    if (!kIsWeb) {
+      _gpsStatusSub = ref
+          .read(locationServiceProvider)
+          .serviceStatusStream
+          .listen((status) {
+        if (status == ServiceStatus.enabled) {
+          _onGpsBecameActive();
+        }
+      });
+    }
 
     // Check Spidey Multiverse Identity after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
