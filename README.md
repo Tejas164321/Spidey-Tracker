@@ -120,4 +120,4 @@ lib/
 
 ---
 
-*© 2026 Marvel. Spider-Man: Brand New Day.*
+*© 2026 Marvel. Spider-Man: Brand New Day...*
