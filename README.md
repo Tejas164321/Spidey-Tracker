@@ -11,6 +11,8 @@ Drop a spot, see who's around, and watch it disappear after 4 hours.
 ![Riverpod](https://img.shields.io/badge/State-Riverpod-0553B1)
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
 
+<img src="./docs/screenshots/hero-banner.png" alt="Spidey Tracker" width="800" />
+
 </div>
 
 ---
@@ -18,7 +20,6 @@ Drop a spot, see who's around, and watch it disappear after 4 hours.
 ## Table of Contents
 
 - [Overview](#overview)
-- [Screenshots](#screenshots)
 - [Features](#features)
 - [How It Works](#how-it-works)
 - [Tech Stack](#tech-stack)
@@ -33,14 +34,6 @@ Drop a spot, see who's around, and watch it disappear after 4 hours.
 ## Overview
 
 Spidey Tracker is a lightweight, anonymous app for Spider-Man fans. Open it, tap once to share your approximate location, and instantly see other fans nearby. No sign-up, no profiles. Every spot expires automatically after 4 hours.
-
----
-
-## Screenshots
-
-| Splash | Map | Spot Details |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/splash.png" width="220"/> | <img src="docs/screenshots/map.png" width="220"/> | <img src="docs/screenshots/spot.png" width="220"/> |
 
 ---
 
