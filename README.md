@@ -11,7 +11,7 @@ Drop a spot, see who's around, and watch it disappear after 4 hours.
 ![Riverpod](https://img.shields.io/badge/State-Riverpod-0553B1)
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
 
-<img src="./docs/screenshots/hero-banner.png" alt="Spidey Tracker" width="800" />
+<img src="./web/hero-banner.png" alt="Spidey Tracker" width="800" />
 
 </div>
 
