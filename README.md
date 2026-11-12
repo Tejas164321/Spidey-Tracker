@@ -210,4 +210,4 @@ lib/
 
 ## Disclaimer
 
-Spidey Tracker is an unofficial fan project. It is not affiliated with, endorsed by, or sponsored by Marvel, Sony Pictures, or any related entity. Spider-Man and related names are trademarks of their respective owners.
+Spidey Tracker is an unofficial fan project. It is not affiliated with, endorsed by, or sponsored by Marvel, Sony Pictures, or any related entity. Spider-Man and related names are trademarks of their respective owners...
